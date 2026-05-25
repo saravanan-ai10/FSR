@@ -154,7 +154,7 @@ export default async function AdminDashboard() {
         <h2 style={{ marginBottom: "1rem" }}>Weekly Schedule Grid</h2>
         <WeeklyScheduleGrid 
           engineers={engineers || []} 
-          jobs={weekJobs || []} 
+          jobs={(weekJobs as any) || []} 
           clients={clients || []}
           contractors={contractors || []}
         />
