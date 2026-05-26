@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { login } from '@/app/actions/auth'
-import Image from 'next/image'
 
 export default function LoginForm() {
   const [error, setError] = useState<string | null>(null)
@@ -15,24 +14,15 @@ export default function LoginForm() {
     const result = await login(formData)
     
     if (result?.error) {
-      setError(result.error)
+      const errorMessage = result.error.includes("Invalid login credentials") || result.error.includes("Invalid credentials")
+        ? "Invalid username or password"
+        : result.error;
+      
+      setError(errorMessage)
+      alert(errorMessage)
       setIsPending(false)
     }
     // If successful, the server action redirects automatically
-  }
-
-  if (isPending && !error) {
-    return (
-      <div className="loading-overlay">
-        <div style={{ backgroundColor: "var(--primary)", padding: "1rem 2rem", borderRadius: "var(--radius-lg)" }}>
-          <Image src="/logo.png" alt="Rapid Systemz" width={200} height={44} style={{ objectFit: "contain" }} priority />
-        </div>
-        <div className="loading-bar-container">
-          <div className="loading-bar-progress"></div>
-        </div>
-        <p style={{ marginTop: "1rem", color: "var(--text-muted)", fontSize: "0.875rem", fontWeight: "500" }}>Authenticating...</p>
-      </div>
-    )
   }
 
   return (
@@ -53,8 +43,20 @@ export default function LoginForm() {
         <input type="password" id="password" name="password" placeholder="••••••••" required disabled={isPending} />
       </div>
 
-      <button type="submit" className="btn btn-primary" style={{ width: "100%", marginTop: "0.5rem" }} disabled={isPending}>
-        Sign In
+      <button 
+        type="submit" 
+        className="btn btn-primary" 
+        style={{ 
+          width: "100%", 
+          marginTop: "0.5rem",
+          backgroundColor: isPending ? "#666" : "",
+          opacity: isPending ? 0.8 : 1,
+          cursor: isPending ? "wait" : "pointer",
+          transition: "all 0.3s ease"
+        }} 
+        disabled={isPending}
+      >
+        {isPending ? "Signing in..." : "Sign In"}
       </button>
     </form>
   )
