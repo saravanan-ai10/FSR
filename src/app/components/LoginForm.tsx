@@ -56,7 +56,7 @@ export default function LoginForm() {
         }} 
         disabled={isPending}
       >
-        {isPending ? "Signing in..." : "Sign In"}
+        {isPending ? "Signing you in..." : "Sign In"}
       </button>
     </form>
   )
