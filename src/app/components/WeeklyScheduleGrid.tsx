@@ -1,14 +1,16 @@
 'use client'
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import QuickAddJobModal from './QuickAddJobModal';
 import EditJobModal from './EditJobModal';
 
-interface Engineer {
+export type Engineer = {
   id: string;
   full_name: string;
-}
+  nickname?: string;
+  role: string;
+};
 
 interface Job {
   id: string;
@@ -38,6 +40,11 @@ export default function WeeklyScheduleGrid({
 }) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedSlot, setSelectedSlot] = useState<{ dateStr: string, engineerId: string } | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const handleCellClick = (dayObj: Date, engId: string, isPM: boolean) => {
     const year = dayObj.getFullYear();
@@ -141,15 +148,30 @@ export default function WeeklyScheduleGrid({
     }
   };
 
+  if (!isMounted) {
+    return (
+      <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+        Loading Schedule Grid...
+      </div>
+    );
+  }
+
   return (
     <>
-      <div className="glass-panel" style={{ padding: '1rem', borderRadius: 'var(--radius-lg)' }}>
+      <div style={{ marginBottom: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
         <button onClick={() => setWeekOffset(prev => prev - 1)} className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>
           &larr; Previous Week
         </button>
-        <span style={{ fontWeight: 'bold', color: 'var(--text-main)' }}>
-          {weekDays[0].dateStr} — {weekDays[13].dateStr}
+        <span style={{ fontWeight: 'bold', color: 'var(--text-main)', textAlign: 'center', lineHeight: 1.4 }}>
+          <span style={{ display: 'block', fontSize: '1rem' }}>
+            {weekDays[0].dateStr} — {weekDays[13].dateStr}
+          </span>
+          <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 'normal', marginTop: '0.1rem' }}>
+            {weekDays[0].dateObj.getFullYear() === weekDays[13].dateObj.getFullYear()
+              ? weekDays[0].dateObj.getFullYear()
+              : `${weekDays[0].dateObj.getFullYear()} — ${weekDays[13].dateObj.getFullYear()}`}
+          </span>
         </span>
         <button onClick={() => setWeekOffset(prev => prev + 1)} className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>
           Next Week &rarr;
@@ -157,25 +179,31 @@ export default function WeeklyScheduleGrid({
       </div>
 
       <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: '70vh', paddingBottom: '1rem' }}>
-        <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0', minWidth: '1000px', fontSize: '0.875rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0', minWidth: 'max-content', fontSize: '0.875rem' }}>
         
         {/* HEADER ROW */}
         <thead>
           <tr>
-            <th style={{ ...headerStyle, width: '90px', borderTopLeftRadius: 'var(--radius-md)', left: 0, zIndex: 20 }}></th>
-            <th style={{ ...headerStyle, width: '45px', left: '90px', zIndex: 20 }}></th>
+            <th style={{ ...headerStyle, width: '50px', borderTopLeftRadius: 'var(--radius-md)', left: 0, zIndex: 20 }}></th>
+            <th style={{ ...headerStyle, width: '30px', left: '50px', zIndex: 20 }}></th>
             {engineers.map((eng, idx) => (
               <th 
                 key={eng.id} 
                 style={{ 
                   ...headerStyle, 
-                  backgroundColor: 'var(--primary)', 
+                  backgroundColor: '#0f172a', 
                   color: '#fff', 
-                  minWidth: '120px',
+                  width: '95px',
+                  minWidth: '95px',
+                  maxWidth: '95px',
+                  fontSize: '0.75rem',
+                  padding: '0.5rem',
                   borderTopRightRadius: idx === engineers.length - 1 ? 'var(--radius-md)' : '0'
                 }}
               >
-                {eng.full_name.toUpperCase()}
+                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {eng.nickname ? eng.nickname.toUpperCase() : eng.full_name.toUpperCase()}
+                </div>
               </th>
             ))}
           </tr>
@@ -196,11 +224,12 @@ export default function WeeklyScheduleGrid({
               <React.Fragment key={dateKey}>
                 {/* AM ROW */}
                 <tr style={{ backgroundColor: rowBgColor, transition: 'background-color 0.2s' }}>
-                  <td style={{ ...cellStyle, borderTop: '2px solid var(--border-color)', position: 'sticky', left: 0, backgroundColor: rowBgColor, zIndex: 5, minWidth: '90px', padding: '0.5rem' }}>
-                    <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{day.dateStr}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{day.dayName.substring(0, 3)}</div>
+                  <td style={{ ...cellStyle, borderTop: '2px solid var(--border-color)', position: 'sticky', left: 0, backgroundColor: rowBgColor, zIndex: 5, minWidth: '50px', width: '50px', padding: '0.5rem 0.25rem' }}>
+                    <div style={{ fontWeight: '600', color: 'var(--text-main)', fontSize: '0.75rem' }}>{day.dateStr}</div>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{day.dateObj.getFullYear()}</div>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{day.dayName.substring(0, 3)}</div>
                   </td>
-                  <td style={{ ...cellStyle, borderTop: '2px solid var(--border-color)', fontWeight: 'bold', color: 'var(--primary)', position: 'sticky', left: '90px', backgroundColor: rowBgColor, zIndex: 5 }}>AM</td>
+                  <td style={{ ...cellStyle, borderTop: '2px solid var(--border-color)', fontWeight: 'bold', color: 'var(--primary)', position: 'sticky', left: '50px', backgroundColor: rowBgColor, zIndex: 5, fontSize: '0.75rem', width: '30px' }}>AM</td>
                   
                   {engineers.map(eng => {
                     const engJobs = amData?.[eng.id] || [];
@@ -255,11 +284,12 @@ export default function WeeklyScheduleGrid({
 
                 {/* PM ROW */}
                 <tr style={{ backgroundColor: pmBgColor, transition: 'background-color 0.2s' }}>
-                  <td style={{ ...cellStyle, borderTop: '2px dotted var(--border-color)', position: 'sticky', left: 0, backgroundColor: pmBgColor, zIndex: 5, minWidth: '90px', padding: '0.5rem' }}>
-                    <div style={{ color: 'transparent' }}>{day.dateStr}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'transparent' }}>{day.dayName.substring(0, 3)}</div>
+                  <td style={{ ...cellStyle, borderTop: '2px dotted var(--border-color)', position: 'sticky', left: 0, backgroundColor: pmBgColor, zIndex: 5, minWidth: '50px', width: '50px', padding: '0.5rem 0.25rem' }}>
+                    <div style={{ color: 'transparent', fontSize: '0.75rem' }}>{day.dateStr}</div>
+                    <div style={{ color: 'transparent', fontSize: '0.65rem' }}>{day.dateObj.getFullYear()}</div>
+                    <div style={{ fontSize: '0.65rem', color: 'transparent' }}>{day.dayName.substring(0, 3)}</div>
                   </td>
-                  <td style={{ ...cellStyle, borderTop: '2px dotted var(--border-color)', fontWeight: 'bold', color: 'var(--secondary)', position: 'sticky', left: '90px', backgroundColor: pmBgColor, zIndex: 5 }}>PM</td>
+                  <td style={{ ...cellStyle, borderTop: '2px dotted var(--border-color)', fontWeight: 'bold', color: 'var(--secondary)', position: 'sticky', left: '50px', backgroundColor: pmBgColor, zIndex: 5, fontSize: '0.75rem', width: '30px' }}>PM</td>
                   
                   {engineers.map(eng => {
                     const engJobs = pmData?.[eng.id] || [];

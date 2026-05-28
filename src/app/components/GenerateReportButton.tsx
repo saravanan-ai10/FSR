@@ -1,110 +1,65 @@
 'use client';
 
-import { useState } from 'react';
-import { FileDown, Loader2 } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { FileDown, Loader2, X, CheckCircle2 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 
 export default function GenerateReportButton({ job, logs }: { job: any, logs: any[] }) {
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  
+  const reportRef = useRef<HTMLDivElement>(null);
 
   const formatTime = (timeStr: string) => {
-    if (!timeStr) return "Not logged";
-    return new Date(timeStr).toLocaleString();
+    if (!timeStr) return "";
+    const date = new Date(timeStr);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+  };
+
+  const formatDate = (timeStr: string) => {
+    if (!timeStr) return "";
+    return new Date(timeStr).toLocaleDateString();
+  };
+
+  const calculateHours = (start: string, end: string) => {
+    if (!start || !end) return "0";
+    const diffMs = new Date(end).getTime() - new Date(start).getTime();
+    return Math.max(0, diffMs / (1000 * 60 * 60)).toFixed(2);
   };
 
   const generatePDF = async () => {
+    if (!reportRef.current) return;
     setIsGenerating(true);
+    
     try {
-      // Create a temporary container
-      const container = document.createElement('div');
-      container.style.position = 'absolute';
-      container.style.left = '-9999px';
-      container.style.top = '-9999px';
-      container.style.width = '800px';
-      container.style.padding = '40px';
-      container.style.backgroundColor = 'white';
-      container.style.color = 'black';
-      container.style.fontFamily = 'sans-serif';
-      document.body.appendChild(container);
+      // We temporarily clone the element to a hidden container to capture it at full 800px width
+      const clone = reportRef.current.cloneNode(true) as HTMLElement;
+      clone.style.width = '800px';
+      clone.style.position = 'absolute';
+      clone.style.left = '-9999px';
+      clone.style.top = '-9999px';
+      clone.style.transform = 'none';
+      clone.style.margin = '0';
+      clone.style.boxShadow = 'none';
+      document.body.appendChild(clone);
 
-      // Construct the HTML for the report
-      let logsHtml = '';
-      logs.forEach(log => {
-        logsHtml += `
-          <div style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px;">
-            <h4 style="margin-top: 0; margin-bottom: 15px; color: #333;">Log by ${log.engineer?.full_name}</h4>
-            <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 15px;">
-              <tr>
-                <td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Start from Home:</strong> ${formatTime(log.start_from_home)}</td>
-                <td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Onsite Arrival:</strong> ${formatTime(log.onsite_arrival)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Activity Start:</strong> ${formatTime(log.activity_start)}</td>
-                <td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Activity End:</strong> ${formatTime(log.activity_end)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0;"><strong>Onsite Depart:</strong> ${formatTime(log.onsite_depart)}</td>
-                <td style="padding: 8px 0;"><strong>End Reached Home:</strong> ${formatTime(log.end_reached_home)}</td>
-              </tr>
-            </table>
-            
-            <div style="font-size: 14px;">
-              <strong>Arrived Serial No:</strong> ${log.arrived_serial_number || job.arrived_serial_number || 'N/A'}<br/><br/>
-              <strong>Activity Summary:</strong><br/>
-              <div style="padding: 10px; background-color: #f9f9f9; border: 1px solid #eee; margin-top: 5px; white-space: pre-wrap;">${log.summary || job.summary || 'No summary provided.'}</div>
-            </div>
-          </div>
-        `;
-      });
+      await new Promise(r => setTimeout(r, 100)); // wait for rendering
 
-      container.innerHTML = `
-        <div style="border-bottom: 2px solid #2563eb; padding-bottom: 20px; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0 0 10px 0;">Field Service Report</h1>
-          <h2 style="color: #555; margin: 0;">ERP powered by rapid systemz</h2>
-        </div>
-        
-        <div style="margin-bottom: 30px;">
-          <h3 style="background-color: #f3f4f6; padding: 10px; border-radius: 4px; margin-top: 0;">Job Overview</h3>
-          <table style="width: 100%; font-size: 14px;">
-            <tr>
-              <td style="padding: 5px 0;"><strong>Ticket Number:</strong> ${job.ticket_number}</td>
-              <td style="padding: 5px 0;"><strong>Status:</strong> <span style="text-transform: capitalize;">${job.status}</span></td>
-            </tr>
-            <tr>
-              <td style="padding: 5px 0;"><strong>Client:</strong> ${job.client?.name}</td>
-              <td style="padding: 5px 0;"><strong>Requested Start:</strong> ${formatTime(job.requested_start_time)}</td>
-            </tr>
-            <tr>
-              <td style="padding: 5px 0;"><strong>Main Contractor:</strong> ${job.contractor?.name}</td>
-              <td style="padding: 5px 0;"></td>
-            </tr>
-          </table>
-        </div>
-
-        <div>
-          <h3 style="background-color: #f3f4f6; padding: 10px; border-radius: 4px;">Execution Logs & Summaries</h3>
-          ${logsHtml || "<p>No logs recorded.</p>"}
-        </div>
-        
-        <div style="margin-top: 50px; text-align: center; color: #888; font-size: 12px; border-top: 1px solid #eee; padding-top: 20px;">
-          Report generated securely by ERP powered by rapid systemz on ${new Date().toLocaleString()}
-        </div>
-      `;
-
-      // Wait for fonts to render
-      await new Promise(r => setTimeout(r, 100));
-
-      // Render to Canvas
-      const canvas = await html2canvas(container, {
-        scale: 2, // High resolution
+      const canvas = await html2canvas(clone, {
+        scale: 2,
         useCORS: true,
         logging: false
       });
 
-      document.body.removeChild(container);
+      document.body.removeChild(clone);
 
-      // Convert Canvas to PDF
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
       
@@ -116,24 +71,231 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
       
     } catch (error) {
       console.error("Failed to generate PDF", error);
-      alert("Failed to generate PDF. Check console for details.");
+      alert("Failed to generate PDF.");
     } finally {
       setIsGenerating(false);
     }
   };
 
+  // Compile all activities into a safe React node array for the layout
+  const activitiesList = logs.map((log, i) => (
+    <div key={i}>{i + 1}. {log.summary || 'Routine check performed.'}</div>
+  ));
+
+  // Compile all parts into one array and deduplicate
+  const allPartsMap = new Map();
+  logs.forEach(log => {
+    if (log.parts_used && log.parts_used.length > 0) {
+      log.parts_used.forEach((part: any) => {
+        if (!allPartsMap.has(part.installed_serial)) {
+          allPartsMap.set(part.installed_serial, part);
+        }
+      });
+    } else if (log.arrived_serial_number) {
+      if (!allPartsMap.has(log.arrived_serial_number)) {
+        allPartsMap.set(log.arrived_serial_number, { installed_serial: log.arrived_serial_number, removed_serial: '' });
+      }
+    }
+  });
+  const allParts = Array.from(allPartsMap.values());
+  const engineerNames = Array.from(new Set(logs.map((log: any) => log.engineer?.full_name).filter(Boolean))).join(", ") || 'N/A';
+
   return (
-    <button 
-      onClick={generatePDF} 
-      disabled={isGenerating}
-      className="btn btn-primary"
-      style={{ width: "100%", marginTop: "1.5rem" }}
-    >
-      {isGenerating ? (
-        <><Loader2 size={18} className="animate-spin" /> Generating PDF...</>
-      ) : (
-        <><FileDown size={18} /> Download Service Report</>
+    <>
+      <button 
+        onClick={() => setIsPreviewOpen(true)} 
+        className="btn btn-primary"
+        style={{ width: "100%", marginTop: "1.5rem", display: "flex", justifyContent: "center", gap: "0.5rem" }}
+      >
+        <FileDown size={18} /> Generate Service Report
+      </button>
+
+      {isPreviewOpen && mounted && createPortal(
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 9999,
+          padding: '2rem 1rem', overflowY: 'auto'
+        }}>
+          
+          <div style={{ width: '100%', maxWidth: '800px', margin: '0 auto 1rem auto', display: 'flex', justifyContent: 'space-between', background: 'var(--bg-main)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
+            <div style={{ fontWeight: 'bold', fontSize: '1.2rem' }}>Report Preview</div>
+            <button onClick={() => setIsPreviewOpen(false)} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem' }}>
+              <X size={20} />
+            </button>
+          </div>
+
+          <div style={{ width: '100%', maxWidth: '800px', margin: '0 auto', backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
+            <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+              {!job.customer_signature ? (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
+                  Not yet signed by customer
+                </div>
+              ) : (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--success)', fontWeight: 'bold' }}>
+                  <CheckCircle2 size={20} /> Signed by Customer
+                </div>
+              )}
+              
+              <button onClick={generatePDF} disabled={isGenerating} className="btn btn-primary" style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
+                {isGenerating ? <><Loader2 size={18} className="animate-spin" /> Generating...</> : <><FileDown size={18} /> Download PDF</>}
+              </button>
+            </div>
+
+            {/* The Visual PDF Template (Excel Style) */}
+            <div style={{ overflowX: 'auto', backgroundColor: '#e5e7eb', padding: '1rem' }}>
+                  <div ref={reportRef} style={{ width: '800px', minHeight: '1000px', backgroundColor: 'white', color: 'black', fontFamily: 'sans-serif', margin: '0 auto', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
+                    
+                    {/* Header */}
+                    <div style={{ borderBottom: '2px solid black', padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                      <div style={{ position: 'absolute', left: '20px' }}>
+                        <img src="/logo.png" alt="Rapid Systemz" style={{ height: '40px' }} />
+                      </div>
+                      <h2 style={{ margin: 0, fontSize: '24px', letterSpacing: '2px', textDecoration: 'underline' }}>SERVICE REPORT</h2>
+                    </div>
+
+                    {/* Job Info Grid */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '2px solid black' }}>
+                      <div style={{ borderRight: '1px solid black', padding: '10px' }}>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Company Name:</strong> <span>{job.client?.name}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Address:</strong> <span>{job.client?.address || 'N/A'}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contact Person:</strong> <span>{job.client?.contact_person || 'N/A'}</span></div>
+                      </div>
+                      <div style={{ padding: '10px' }}>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '80px' }}>Date:</strong> <span>{formatDate(job.requested_start_time)}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '80px' }}>Phone:</strong> <span>{job.client?.contact_phone || 'N/A'}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '80px' }}>Ticket No:</strong> <span>{job.ticket_number}</span></div>
+                      </div>
+                    </div>
+
+                    {/* Services */}
+                    <div style={{ borderBottom: '2px solid black', padding: '10px' }}>
+                      <div style={{ display: 'flex', marginBottom: '5px' }}>
+                        <strong style={{ width: '200px' }}>TYPE OF SERVICE:</strong> 
+                        <span>{job.description || 'Maintenance / Support'}</span>
+                      </div>
+                    </div>
+
+                    {/* Activities */}
+                    <div style={{ borderBottom: '2px solid black', padding: '10px', minHeight: '150px' }}>
+                      <h4 style={{ textAlign: 'center', margin: '0 0 10px 0', textDecoration: 'underline' }}>TYPE OF ACTIVITIES PERFORMED</h4>
+                      <div style={{ fontSize: '14px', lineHeight: '1.6' }}>
+                        {activitiesList}
+                      </div>
+                    </div>
+
+                    {/* Equipment / Parts Table */}
+                    <div style={{ borderBottom: '2px solid black' }}>
+                      <div style={{ padding: '5px 10px', borderBottom: '1px solid black', fontWeight: 'bold' }}>Service equipment worked on:</div>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#f3f4f6' }}>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>S.No</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Description of product</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Serial number (Installed)</th>
+                            <th style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Replaced H/W Serial no</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {allParts.length === 0 ? (
+                            <tr><td colSpan={4} style={{ padding: '10px', textAlign: 'center' }}>No parts recorded.</td></tr>
+                          ) : (
+                            allParts.map((part, index) => (
+                              <tr key={index}>
+                                <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>{index + 1}</td>
+                                <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{part.part_name || 'IT Hardware Part'}</td>
+                                <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', fontFamily: 'monospace' }}>{part.installed_serial}</td>
+                                <td style={{ borderBottom: '1px solid black', padding: '5px', fontFamily: 'monospace' }}>{part.removed_serial || 'N/A (Fresh Install)'}</td>
+                              </tr>
+                            ))
+                          )}
+                          {/* Empty padding rows for visual excel effect */}
+                          {Array.from({ length: Math.max(0, 3 - allParts.length) }).map((_, i) => (
+                            <tr key={'empty'+i}>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '12px' }}></td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '12px' }}></td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '12px' }}></td>
+                              <td style={{ borderBottom: '1px solid black', padding: '12px' }}></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Engineer Details Table */}
+                    <div style={{ borderBottom: '2px solid black' }}>
+                      <div style={{ padding: '5px 10px', borderBottom: '1px solid black', fontWeight: 'bold' }}>Scope of Engineer Details</div>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#f3f4f6' }}>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Engineer</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Date attended</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Start Time</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>End Time</th>
+                            <th style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>Hrs Spent</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {logs.map((log, index) => (
+                            <tr key={index}>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{log.engineer?.full_name}</td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatDate(log.activity_start)}</td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_start)}</td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_end)}</td>
+                              <td style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>{calculateHours(log.activity_start, log.activity_end)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Footer Box */}
+                    <div style={{ padding: '15px' }}>
+                      <div style={{ display: 'flex', gap: '20px', marginBottom: '15px', fontSize: '14px' }}>
+                        <strong>Work Status:</strong>
+                        <label><input type="radio" checked={!!job.customer_signature} readOnly /> Completed</label>
+                        <label><input type="radio" checked={!job.customer_signature} readOnly /> Follow up / Pending</label>
+                      </div>
+                      
+                      {!!job.customer_signature && (
+                        <div style={{ marginBottom: '15px', fontSize: '14px', border: '1px solid #ddd', padding: '10px', minHeight: '60px' }}>
+                          <strong>For Customer:</strong> The above work has been completed as stated above with satisfaction.<br/>
+                          <strong>Rating:</strong> {job.customer_rating ? `${job.customer_rating} / 5 Stars` : 'Not Rated'}<br/>
+                          <strong>Remarks, if any:</strong> {job.customer_remarks || ''}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '30px' }}>
+                        <div>
+                          <div style={{ borderBottom: '1px solid black', paddingBottom: '5px' }}><strong>Engineer Name(s):</strong> {engineerNames}</div>
+                          <div style={{ marginTop: '5px' }}><strong>Date:</strong> {formatDate(job.updated_at)}</div>
+                        </div>
+                        <div style={{ textAlign: 'center' }}>
+                          {!job.customer_signature ? (
+                            <div style={{ height: '80px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '1px dashed #999', color: '#666', fontStyle: 'italic', paddingBottom: '10px' }}>
+                              Signature not required for Follow-up / Pending work
+                            </div>
+                          ) : (
+                            <>
+                              <div style={{ borderBottom: '1px solid black', height: '80px', position: 'relative' }}>
+                                {job.customer_signature ? (
+                                  <img src={job.customer_signature} style={{ height: '70px', position: 'absolute', bottom: '2px', left: '50%', transform: 'translateX(-50%)' }} />
+                                ) : (
+                                  <span style={{ color: '#ccc', position: 'absolute', bottom: '5px', left: '50%', transform: 'translateX(-50%)' }}>No Signature</span>
+                                )}
+                              </div>
+                              <div style={{ marginTop: '5px' }}><strong>Customer Signature / Co. Stamp</strong></div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+          </div>
+        </div>,
+        document.body
       )}
-    </button>
+    </>
   );
 }

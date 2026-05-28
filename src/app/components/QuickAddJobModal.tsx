@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { createJob } from '@/app/actions/job'
 
@@ -28,6 +28,13 @@ export default function QuickAddJobModal({
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
 
   // Format datetime-local string (YYYY-MM-DDThh:mm)
   const formatForInput = (dateString: string) => {
@@ -49,7 +56,7 @@ export default function QuickAddJobModal({
       setError(result.error)
     } else if (result?.success) {
       setSuccess(result.success)
-      setTimeout(() => {
+      timeoutRef.current = setTimeout(() => {
         onClose();
         // Since we are in a client component, and the job was created via server action,
         // the server action calls revalidatePath, which will refresh the grid automatically!

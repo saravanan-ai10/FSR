@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Edit2, X } from 'lucide-react'
 import { updateJobDetails } from '@/app/actions/job'
 
@@ -28,6 +28,13 @@ export default function EditJobModal({
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
 
   // Format datetime-local string (YYYY-MM-DDThh:mm)
   const formatForInput = (isoString: string) => {
@@ -54,7 +61,7 @@ export default function EditJobModal({
     } else if (result?.success) {
       setSuccess(result.success)
       setIsEditing(false)
-      setTimeout(() => {
+      timeoutRef.current = setTimeout(() => {
         setIsOpen(false)
       }, 1500)
     }
@@ -143,7 +150,6 @@ export default function EditJobModal({
                     <option value="scheduled">Scheduled</option>
                     <option value="ongoing">Ongoing</option>
                     <option value="finished">Finished</option>
-                    <option value="cancelled">Cancelled</option>
                   </select>
                 </div>
 

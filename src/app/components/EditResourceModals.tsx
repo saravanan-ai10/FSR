@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Edit2, X } from 'lucide-react'
 import { updateUser, updateClientRecord, updateContractor } from '@/app/actions/resource'
 
@@ -9,6 +9,13 @@ export function EditUserModal({ user, isOwner }: { user: any, isOwner: boolean }
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
 
   const canEdit = isOwner || (user.role !== 'admin' && user.role !== 'owner')
   if (!canEdit) return null
@@ -23,7 +30,7 @@ export function EditUserModal({ user, isOwner }: { user: any, isOwner: boolean }
     if (result?.error) setError(result.error)
     else if (result?.success) {
       setSuccess(result.success)
-      setTimeout(() => setIsOpen(false), 1500)
+      timeoutRef.current = setTimeout(() => setIsOpen(false), 1500)
     }
     setIsPending(false)
   }
@@ -54,12 +61,21 @@ export function EditUserModal({ user, isOwner }: { user: any, isOwner: boolean }
               </div>
 
               <div>
+                <label>Nickname (Short Name for Grid)</label>
+                <input type="text" name="nickname" required disabled={isPending} defaultValue={user.nickname || ''} style={{ width: '100%' }} />
+              </div>
+
+              <div>
                 <label>Role</label>
-                <select name="role" required disabled={isPending} defaultValue={user.role} style={{ width: '100%' }}>
+                <select name="role" required disabled={isPending || user.role === 'owner'} defaultValue={user.role} style={{ width: '100%' }}>
                   <option value="intern">Intern</option>
                   <option value="fe">Field Engineer (FE)</option>
                   {isOwner && <option value="admin">Admin</option>}
+                  {user.role === 'owner' && <option value="owner">Owner</option>}
                 </select>
+                {user.role === 'owner' && (
+                  <input type="hidden" name="role" value="owner" />
+                )}
               </div>
 
               <button type="submit" className="btn btn-primary" disabled={isPending}>
@@ -78,6 +94,13 @@ export function EditClientModal({ client }: { client: any }) {
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
@@ -89,7 +112,7 @@ export function EditClientModal({ client }: { client: any }) {
     if (result?.error) setError(result.error)
     else if (result?.success) {
       setSuccess(result.success)
-      setTimeout(() => setIsOpen(false), 1500)
+      timeoutRef.current = setTimeout(() => setIsOpen(false), 1500)
     }
     setIsPending(false)
   }
@@ -151,6 +174,13 @@ export function EditContractorModal({ contractor }: { contractor: any }) {
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
@@ -162,7 +192,7 @@ export function EditContractorModal({ contractor }: { contractor: any }) {
     if (result?.error) setError(result.error)
     else if (result?.success) {
       setSuccess(result.success)
-      setTimeout(() => setIsOpen(false), 1500)
+      timeoutRef.current = setTimeout(() => setIsOpen(false), 1500)
     }
     setIsPending(false)
   }

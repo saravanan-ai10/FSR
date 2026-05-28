@@ -28,8 +28,8 @@ export async function createUser(formData: FormData) {
   const role = formData.get('role') as string
 
   try {
-    // Only Owners can create Admins. Owners and Admins can create FEs and Interns.
-    if (role === 'admin') {
+    // Only Owners can create Admins/Owners. Owners and Admins can create FEs and Interns.
+    if (role === 'admin' || role === 'owner') {
       await verifyAccess(['owner'])
     } else {
       await verifyAccess(['owner', 'admin'])
@@ -52,9 +52,13 @@ export async function createUser(formData: FormData) {
         id: authData.user.id,
         email: email,
         full_name: fullName,
+        nickname: formData.get('nickname') || null,
         role: role
       })
-      if (profileError) return { error: profileError.message }
+      if (profileError) {
+        await adminClient.auth.admin.deleteUser(authData.user.id) // Rollback
+        return { error: profileError.message }
+      }
     }
 
     revalidatePath('/admin/resources')
@@ -120,8 +124,18 @@ export async function deleteUser(formData: FormData) {
   const role = formData.get('role') as string
 
   try {
+    const supabase = await createClient()
+    const { data: targetProfile } = await supabase.from('profiles').select('role').eq('id', userId).single()
+    if (!targetProfile) return { error: 'Target user not found' }
+
+    const targetRole = targetProfile.role
+
+    if (targetRole === 'owner') {
+      return { error: 'Owner accounts cannot be deleted' }
+    }
+
     // Only Owners can delete Admins. Owners and Admins can delete FEs and Interns.
-    if (role === 'admin') {
+    if (targetRole === 'admin') {
       await verifyAccess(['owner'])
     } else {
       await verifyAccess(['owner', 'admin'])
@@ -181,9 +195,20 @@ export async function updateUser(formData: FormData) {
   const userId = formData.get('userId') as string
   const fullName = formData.get('fullName') as string
   const role = formData.get('role') as string
+  const nickname = formData.get('nickname') as string
 
   try {
-    if (role === 'admin') {
+    const supabase = await createClient()
+    const { data: targetProfile } = await supabase.from('profiles').select('role').eq('id', userId).single()
+    if (!targetProfile) return { error: 'Target user not found' }
+
+    const targetRole = targetProfile.role
+
+    if (targetRole === 'owner') {
+      return { error: 'Owner accounts cannot be modified' }
+    }
+
+    if (targetRole === 'admin' || role === 'admin' || role === 'owner') {
       await verifyAccess(['owner'])
     } else {
       await verifyAccess(['owner', 'admin'])
@@ -193,6 +218,7 @@ export async function updateUser(formData: FormData) {
 
     const { error: profileError } = await adminClient.from('profiles').update({
       full_name: fullName,
+      nickname: nickname,
       role: role
     }).eq('id', userId)
 

@@ -2,7 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import AddJobForm from "@/app/components/AddJobForm";
 import Link from "next/link";
-import { ArrowLeft, Clock, Users, Building, Edit2 } from "lucide-react";
+import { Clock, Users, Building, Edit2 } from "lucide-react";
 import DeleteJobButton from "@/app/components/DeleteJobButton";
 import EditJobModal from "@/app/components/EditJobModal";
 import JobFilters from "@/app/components/JobFilters";
@@ -77,17 +77,16 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
   const { data: recentJobs } = await jobsQuery.order("requested_start_time", { ascending: false });
 
   return (
-    <div className="container" style={{ paddingTop: "2rem", paddingBottom: "2rem" }}>
-      <header className="responsive-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-          <Link href="/admin" className="btn btn-outline" style={{ padding: "0.5rem" }}>
-            <ArrowLeft size={18} />
-          </Link>
-          <h1 style={{ margin: 0 }}>Job Allocation</h1>
+    <div style={{ paddingBottom: "2rem" }}>
+      {/* Page Header */}
+      <div className="page-header">
+        <div className="page-header-left">
+          <h1 style={{ fontSize: "1.625rem" }}>Job Allocation</h1>
+          <p style={{ margin: 0, fontSize: "0.875rem", marginTop: "0.125rem" }}>Schedule and manage client/contractor tickets</p>
         </div>
-      </header>
+      </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "3rem" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "2.5rem" }}>
         
         <section>
           <AddJobForm 
@@ -98,28 +97,29 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
         </section>
 
         <section>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h2>Job Allocations</h2>
+          <div className="section-header" style={{ marginBottom: "1rem" }}>
+            <h2 style={{ margin: 0, fontSize: "1.0625rem" }}>Job Allocations</h2>
           </div>
           
           <Suspense fallback={<div>Loading filters...</div>}>
             <JobFilters contractors={contractors || []} />
           </Suspense>
 
-          <div className="glass-panel responsive-table-wrapper">
-            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+          <div className="data-table-wrapper" style={{ marginTop: "1rem" }}>
+            <table className="data-table">
               <thead>
-                <tr style={{ borderBottom: "1px solid var(--border-color)" }}>
-                  <th style={{ padding: "1rem" }}>Ticket No.</th>
-                  <th style={{ padding: "1rem" }}>Client / Contractor</th>
-                  <th style={{ padding: "1rem" }}>Requested Time</th>
-                  <th style={{ padding: "1rem" }}>Engineers Assigned</th>
-                  <th style={{ padding: "1rem" }}>Status</th>
-                  <th style={{ padding: "1rem", textAlign: "right" }}>Actions</th>
+                <tr>
+                  <th>Ticket No.</th>
+                  <th>Client / Contractor</th>
+                  <th>Requested Time</th>
+                  <th>Engineers</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {recentJobs?.length === 0 && <tr><td colSpan={6} style={{ padding: "1rem", textAlign: "center" }}>No jobs allocated yet.</td></tr>}
+                {recentJobs?.length === 0 && <tr><td colSpan={6} style={{ padding: "2rem", textAlign: "center", color: "var(--text-muted)" }}>No jobs allocated yet.</td></tr>}
+
                 {recentJobs?.map((job: any) => (
                   <tr key={job.id} style={{ borderBottom: "1px solid var(--border-color)" }}>
                     <td style={{ padding: "1rem", fontWeight: "bold" }}>

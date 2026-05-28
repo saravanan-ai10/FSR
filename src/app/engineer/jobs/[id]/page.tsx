@@ -1,9 +1,10 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Clock, Building, Calendar } from "lucide-react";
+import { ArrowLeft, Clock, Building, Calendar, ShieldCheck } from "lucide-react";
 import JobExecutionForm from "@/app/components/JobExecutionForm";
 import GenerateReportButton from "@/app/components/GenerateReportButton";
+import SiteStatusButtons from "@/app/components/SiteStatusButtons";
 
 export default async function JobExecutionPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -45,13 +46,31 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
     );
   }
 
-  // Fetch the engineer's specific log for this job
-  const { data: log } = await supabase
+  // Verify the engineer is allocated to this job
+  const { data: allocation } = await supabase
+    .from("job_allocations")
+    .select("id")
+    .eq("job_id", jobId)
+    .eq("engineer_id", user.id)
+    .single();
+
+  if (!allocation) {
+    return (
+      <div className="container" style={{ paddingTop: "2rem", textAlign: "center" }}>
+        <h1>Unauthorized</h1>
+        <p>You are not assigned to this job.</p>
+        <Link href="/engineer" className="btn btn-outline" style={{ display: "inline-block", marginTop: "1rem" }}>Back to Dashboard</Link>
+      </div>
+    );
+  }
+
+  // Fetch the engineer's specific logs for this job
+  const { data: engineerLogs } = await supabase
     .from("job_logs")
     .select("*")
     .eq("job_id", job.id)
     .eq("engineer_id", user.id)
-    .single();
+    .order("updated_at", { ascending: false });
 
   // Fetch all logs for this job (for the report generator)
   const { data: allLogs } = await supabase
@@ -59,10 +78,17 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
     .select(`*, engineer:profiles(full_name)`)
     .eq("job_id", job.id);
 
-  const isFinished = job.status === 'finished' || job.status === 'completed';
+  // Fetch current engineer's live status
+  const { data: engineerProfile } = await supabase
+    .from("profiles")
+    .select("engineer_status, active_job_id")
+    .eq("id", user.id)
+    .single();
+
+  const isFinished = job.status === "completed" || job.status === "finished" || job.status === "ongoing";
 
   return (
-    <div className="container" style={{ paddingTop: "2rem", paddingBottom: "4rem" }}>
+    <div style={{ paddingBottom: "4rem" }}>
       <header className="responsive-header">
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
           <Link href="/engineer" className="btn btn-outline" style={{ padding: "0.5rem" }}>
@@ -109,12 +135,38 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
             {isFinished && (
               <GenerateReportButton job={job} logs={allLogs || []} />
             )}
+
+            {job.status !== 'completed' && (
+              <div style={{ marginTop: '1rem' }}>
+                <SiteStatusButtons
+                  jobId={job.id}
+                  currentStatus={engineerProfile?.active_job_id === job.id ? engineerProfile?.engineer_status : 'free'}
+                />
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right Column: Execution Form */}
         <div>
-          <JobExecutionForm job={job} log={log || {}} />
+          {job.status === 'completed' ? (
+            <div className="glass-panel" style={{ padding: '2.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ 
+                width: '64px', height: '64px', borderRadius: '50%',
+                backgroundColor: 'rgba(16,185,129,0.1)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}>
+                <ShieldCheck size={32} color="var(--success)" />
+              </div>
+              <h2 style={{ margin: 0, color: 'var(--success)' }}>Ticket Locked</h2>
+              <p style={{ color: 'var(--text-muted)', margin: 0, maxWidth: '360px', lineHeight: 1.6 }}>
+                This ticket has been officially closed and locked by the administrator.
+                All records are now read-only and have been submitted for final reporting.
+              </p>
+            </div>
+          ) : (
+            <JobExecutionForm job={job} logs={engineerLogs || []} />
+          )}
         </div>
 
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { createJob } from '@/app/actions/job'
 
 interface Resource {
@@ -14,6 +14,13 @@ export default function AddJobForm({ clients, contractors, engineers }: { client
   const [success, setSuccess] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
@@ -27,7 +34,7 @@ export default function AddJobForm({ clients, contractors, engineers }: { client
     } else if (result?.success) {
       setSuccess(result.success)
       // Note: We'd typically clear the form here, but the user might just navigate away
-      setTimeout(() => setIsExpanded(false), 1500)
+      timeoutRef.current = setTimeout(() => setIsExpanded(false), 1500)
     }
     
     setIsPending(false)

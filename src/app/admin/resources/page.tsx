@@ -6,8 +6,7 @@ import AddContractorForm from "@/app/components/AddContractorForm";
 import DeleteUserButton from "@/app/components/DeleteUserButton";
 import DeleteResourceButton from "@/app/components/DeleteResourceButton";
 import { EditUserModal, EditClientModal, EditContractorModal } from "@/app/components/EditResourceModals";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+
 
 export default async function ResourceMaster() {
   const supabase = await createClient();
@@ -39,13 +38,11 @@ export default async function ResourceMaster() {
   ]);
 
   return (
-    <div className="container" style={{ paddingTop: "2rem", paddingBottom: "2rem" }}>
+    <div style={{ paddingBottom: "2rem" }}>
       <header className="responsive-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-          <Link href="/admin" className="btn btn-outline" style={{ padding: "0.5rem" }}>
-            <ArrowLeft size={18} />
-          </Link>
-          <h1 style={{ margin: 0 }}>Resource Master</h1>
+        <div>
+          <h1 className="page-title" style={{ margin: 0 }}>Resource Master</h1>
+          <p style={{ margin: 0, color: "var(--text-muted)" }}>Manage client directories, contractor lists, and system users</p>
         </div>
       </header>
 

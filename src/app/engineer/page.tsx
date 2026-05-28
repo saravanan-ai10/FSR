@@ -1,10 +1,7 @@
-import Image from "next/image";
-import { ClipboardList, Play, CheckCircle } from "lucide-react";
-import LogoutButton from "@/app/components/LogoutButton";
+import { Play, CheckCircle, FileText } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { FileText } from "lucide-react";
 
 export default async function EngineerDashboard() {
   const supabase = await createClient();
@@ -42,34 +39,56 @@ export default async function EngineerDashboard() {
         client:clients(name, address, google_map_location)
       )
     `)
-    .eq("engineer_id", user.id)
-    .order("allocated_at", { ascending: false });
+    .eq("engineer_id", user.id);
+
+  // Fetch jobs this engineer has logs for (in case they were reallocated)
+  const { data: logs } = await supabase
+    .from("job_logs")
+    .select(`
+      job:jobs (
+        id,
+        ticket_number,
+        status,
+        description,
+        requested_start_time,
+        client:clients(name, address, google_map_location)
+      )
+    `)
+    .eq("engineer_id", user.id);
+
+  const jobMap = new Map();
+
+  allocations?.forEach(({ job }: any) => {
+    if (job) jobMap.set(job.id, { ...job, isCurrentAllocation: true });
+  });
+
+  logs?.forEach(({ job }: any) => {
+    if (job && !jobMap.has(job.id)) {
+      jobMap.set(job.id, { ...job, isCurrentAllocation: false, isReallocated: true });
+    }
+  });
+
+  const allJobs = Array.from(jobMap.values()).sort((a, b) => 
+    new Date(b.requested_start_time).getTime() - new Date(a.requested_start_time).getTime()
+  );
 
   return (
-    <div className="container" style={{ paddingTop: "2rem", paddingBottom: "2rem" }}>
-      <header className="responsive-header">
+    <div style={{ paddingBottom: "2rem" }}>
+      <header className="responsive-header" style={{ marginBottom: "2rem" }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "0.5rem" }}>
-            <div style={{ backgroundColor: "var(--primary)", padding: "0.5rem 1rem", borderRadius: "var(--radius-md)", display: "flex", alignItems: "center" }}>
-              <Image src="/logo.png" alt="Rapid Systemz" width={100} height={22} style={{ objectFit: "contain" }} priority />
-            </div>
-            <h1 style={{ margin: 0, borderLeft: "2px solid var(--border-color)", paddingLeft: "1rem" }}>My Allocations</h1>
-          </div>
-          <p style={{ color: "var(--text-muted)", margin: 0 }}>Welcome back, {profile.full_name}.</p>
-        </div>
-        <div className="responsive-header-actions">
-          <LogoutButton />
+          <h1 style={{ margin: 0 }}>My Allocations</h1>
+          <p style={{ color: "var(--text-muted)", margin: 0 }}>Welcome back, {profile.full_name}. Here are your assigned tickets:</p>
         </div>
       </header>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", maxWidth: "800px" }}>
-        {(!allocations || allocations.length === 0) && (
+        {allJobs.length === 0 && (
           <div className="glass-panel" style={{ padding: "2rem", textAlign: "center", color: "var(--text-muted)" }}>
             You have no allocated jobs at this time.
           </div>
         )}
 
-        {allocations?.map(({ job }: any) => {
+        {allJobs.map((job: any) => {
           if (!job) return null;
           const isOngoing = job.status === "ongoing";
           const isFinished = job.status === "finished" || job.status === "completed";
@@ -81,7 +100,22 @@ export default async function EngineerDashboard() {
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.5rem" }}>
                 <div>
-                  <h3 style={{ margin: "0 0 0.5rem 0" }}>Ticket #{job.ticket_number}</h3>
+                  <h3 style={{ margin: "0 0 0.5rem 0", display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                    Ticket #{job.ticket_number}
+                    {job.isReallocated && (
+                      <span style={{ 
+                        fontSize: "0.7rem", 
+                        padding: "0.2rem 0.5rem", 
+                        backgroundColor: "#fef3c7", 
+                        color: "#92400e", 
+                        borderRadius: "1rem",
+                        fontWeight: "normal",
+                        border: "1px solid #fde68a"
+                      }}>
+                        Rescheduled to other engineer
+                      </span>
+                    )}
+                  </h3>
                   <span style={{ 
                     color: isFinished ? "var(--success)" : isOngoing ? "var(--warning)" : "var(--primary)", 
                     fontWeight: "500", 
@@ -106,7 +140,7 @@ export default async function EngineerDashboard() {
                 </div>
               )}
 
-              {isFinished ? (
+              {isFinished || job.isReallocated ? (
                 <Link href={`/engineer/jobs/${job.id}`} className="btn btn-outline" style={{ width: "100%", justifyContent: "center" }}>
                   <FileText size={16} style={{ marginRight: "0.5rem" }} /> View Report
                 </Link>

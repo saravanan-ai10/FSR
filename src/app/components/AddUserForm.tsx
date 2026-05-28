@@ -38,6 +38,11 @@ export default function AddUserForm({ isOwner }: { isOwner: boolean }) {
       </div>
 
       <div>
+        <label>Nickname (Short Name for Grid)</label>
+        <input type="text" name="nickname" required disabled={isPending} />
+      </div>
+
+      <div>
         <label>Email Address</label>
         <input type="email" name="email" required disabled={isPending} />
       </div>

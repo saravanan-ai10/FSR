@@ -1,10 +1,13 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Clock, Building, Calendar, Users } from "lucide-react";
+import { ArrowLeft, Clock, Building, Calendar, Users, ShieldCheck } from "lucide-react";
 import GenerateReportButton from "@/app/components/GenerateReportButton";
 import DeleteJobButton from "@/app/components/DeleteJobButton";
 import EditAllocationForm from "@/app/components/EditAllocationForm";
+import RescheduleVisitModal from "@/app/components/RescheduleVisitModal";
+import LockTicketButton from "@/app/components/LockTicketButton";
+import GenerateInvoiceButton from "@/app/components/GenerateInvoiceButton";
 
 export default async function AdminJobDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -57,7 +60,7 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
     .order("updated_at", { ascending: false });
 
   let allEngineers = null;
-  if (job.status === 'scheduled') {
+  if (job.status === 'scheduled' || job.status === 'ongoing') {
     const { data } = await supabase
       .from('profiles')
       .select('id, full_name')
@@ -72,13 +75,14 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
   };
 
   const isFinished = job.status === 'finished' || job.status === 'completed';
+  const isLocked = job.status === 'completed';
   const isOngoing = job.status === 'ongoing';
 
   return (
-    <div className="container" style={{ paddingTop: "2rem", paddingBottom: "4rem" }}>
+    <div style={{ paddingBottom: "4rem" }}>
       <header className="responsive-header">
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
-          <Link href="/admin/engineers" className="btn btn-outline" style={{ padding: "0.5rem" }}>
+          <Link href="/admin/jobs" className="btn btn-outline" style={{ padding: "0.5rem" }}>
             <ArrowLeft size={18} />
           </Link>
           <h1 style={{ margin: 0 }}>Ticket #{job.ticket_number}</h1>
@@ -137,6 +141,12 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
                     currentAllocations={job.allocations || []} 
                     allEngineers={allEngineers || []} 
                   />
+                ) : job.status === 'ongoing' ? (
+                  <RescheduleVisitModal
+                    jobId={job.id}
+                    allEngineers={allEngineers || []}
+                    currentAllocations={job.allocations || []}
+                  />
                 ) : (
                   <>
                     <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Allocated Engineers</span>
@@ -151,9 +161,28 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
               </div>
             </div>
             
-            {isFinished && (
-              <GenerateReportButton job={job} logs={logs || []} />
-            )}
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginTop: "1.5rem" }}>
+              {isFinished && (
+                <>
+                  <GenerateReportButton job={job} logs={logs || []} />
+                  <GenerateInvoiceButton job={job} logs={logs || []} />
+                </>
+              )}
+              {!isLocked && (job.status === 'finished' || job.status === 'ongoing') && (
+                <LockTicketButton jobId={job.id} />
+              )}
+              {isLocked && (
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: '0.5rem',
+                  padding: '0.6rem 1rem', borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'rgba(16,185,129,0.08)',
+                  border: '1px solid rgba(16,185,129,0.3)',
+                  color: 'var(--success)', fontWeight: 'bold', fontSize: '0.85rem'
+                }}>
+                  <ShieldCheck size={15} /> Ticket is Locked
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -204,12 +233,35 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
               
               <div style={{ paddingTop: "1.5rem", borderTop: "1px solid var(--border-color)" }}>
                 <div style={{ marginBottom: "1.5rem" }}>
-                  <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Arrived Unit Serial Number</span>
-                  <div style={{ padding: "0.75rem 1rem", backgroundColor: "var(--bg-main)", borderRadius: "var(--radius-md)", border: "1px solid var(--border-color)", fontFamily: "monospace" }}>
-                    {log.arrived_serial_number || "Not provided"}
-                  </div>
+                  <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Parts Replaced / Installed</span>
+                  
+                  {(!log.parts_used || log.parts_used.length === 0) ? (
+                    <div style={{ padding: "0.75rem 1rem", backgroundColor: "var(--bg-main)", borderRadius: "var(--radius-md)", border: "1px solid var(--border-color)", fontStyle: "italic", color: "var(--text-muted)" }}>
+                      {log.arrived_serial_number ? `Legacy Serial: ${log.arrived_serial_number}` : "No parts recorded."}
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                      {log.parts_used.map((part: any, i: number) => (
+                        <div key={i} style={{ padding: "0.75rem 1rem", backgroundColor: "var(--bg-main)", borderRadius: "var(--radius-md)", border: "1px solid var(--border-color)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div>
+                            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.25rem" }}>{part.part_name || 'Installed Part'}</span>
+                            <div style={{ fontFamily: "monospace", fontWeight: "bold", color: "var(--primary)" }}>{part.installed_serial}</div>
+                          </div>
+                          {part.removed_serial ? (
+                            <div style={{ textAlign: "right" }}>
+                              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.25rem" }}>Removed / Faulty</span>
+                              <div style={{ fontFamily: "monospace", color: "var(--danger)" }}>{part.removed_serial}</div>
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: "0.75rem", color: "var(--success)", fontWeight: "500", padding: "0.25rem 0.5rem", backgroundColor: "rgba(16, 185, 129, 0.1)", borderRadius: "var(--radius-sm)" }}>
+                              Fresh Install
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-
                 <div>
                   <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block", marginBottom: "0.5rem" }}>Activity Summary</span>
                   <div style={{ padding: "1rem", backgroundColor: "var(--bg-main)", borderRadius: "var(--radius-md)", border: "1px solid var(--border-color)", minHeight: "80px", whiteSpace: "pre-wrap" }}>

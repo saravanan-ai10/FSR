@@ -1,24 +1,34 @@
-import { Loader2 } from "lucide-react";
+import Image from "next/image";
 
 export default function Loading() {
   return (
-    <div style={{ 
-      display: "flex", 
-      flexDirection: "column", 
-      alignItems: "center", 
-      justifyContent: "center", 
-      minHeight: "100vh",
-      color: "var(--primary)"
-    }}>
-      <Loader2 size={48} className="animate-spin" style={{ animation: "spin 1s linear infinite" }} />
-      <h2 style={{ marginTop: "1rem", color: "var(--text-main)" }}>Loading...</h2>
-      
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+    <div className="loading-overlay">
+      <div style={{
+        backgroundColor: "white",
+        border: "1px solid var(--border-color)",
+        borderRadius: "1.25rem",
+        padding: "2.5rem 3rem",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: "1.5rem",
+        boxShadow: "var(--shadow-lg)",
+      }}>
+        <div style={{
+          backgroundColor: "var(--primary)",
+          borderRadius: "0.875rem",
+          padding: "0.75rem 1.25rem",
+          display: "inline-flex",
+        }}>
+          <Image src="/logo.png" alt="Rapid Systemz" width={120} height={28} style={{ objectFit: "contain" }} priority />
+        </div>
+
+        <div className="loading-spinner" />
+
+        <p style={{ color: "var(--text-subtle)", fontSize: "0.875rem", margin: 0 }}>
+          Loading your workspace…
+        </p>
+      </div>
     </div>
   );
 }

@@ -81,13 +81,13 @@ export default function JobFilters({ contractors }: { contractors: Resource[] })
         <Filter size={18} /> Filters
       </div>
       
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'flex-end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', alignItems: 'end' }}>
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Date Filter</label>
           <select 
             value={filterType} 
             onChange={(e) => handleFilterTypeChange(e.target.value)}
-            style={{ minWidth: '150px' }}
+            style={{ width: '100%' }}
           >
             <option value="all">All Dates</option>
             <option value="month">By Month</option>
@@ -102,6 +102,7 @@ export default function JobFilters({ contractors }: { contractors: Resource[] })
               type="month" 
               value={currentMonth} 
               onChange={handleMonthChange}
+              style={{ width: '100%' }}
             />
           </div>
         )}
@@ -114,6 +115,7 @@ export default function JobFilters({ contractors }: { contractors: Resource[] })
                 type="date" 
                 value={currentStartDate} 
                 onChange={(e) => handleDateChange('startDate', e.target.value)}
+                style={{ width: '100%' }}
               />
             </div>
             <div>
@@ -122,6 +124,7 @@ export default function JobFilters({ contractors }: { contractors: Resource[] })
                 type="date" 
                 value={currentEndDate} 
                 onChange={(e) => handleDateChange('endDate', e.target.value)}
+                style={{ width: '100%' }}
               />
             </div>
           </>
@@ -129,7 +132,7 @@ export default function JobFilters({ contractors }: { contractors: Resource[] })
 
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Main Contractor</label>
-          <select value={currentContractor} onChange={handleContractorChange} style={{ minWidth: '200px' }}>
+          <select value={currentContractor} onChange={handleContractorChange} style={{ width: '100%' }}>
             <option value="">All Contractors</option>
             {contractors.map(c => (
               <option key={c.id} value={c.id}>{c.name}</option>

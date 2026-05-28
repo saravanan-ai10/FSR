@@ -1,6 +1,4 @@
-import Image from "next/image";
-import { Briefcase, Users, CheckCircle, Clock } from "lucide-react";
-import LogoutButton from "@/app/components/LogoutButton";
+import { Briefcase, Users, CheckCircle, Clock, MapPin, MapPinOff } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import WeeklyScheduleGrid from "@/app/components/WeeklyScheduleGrid";
@@ -31,26 +29,25 @@ export default async function AdminDashboard() {
 
   // Fetch metrics dynamically
   const [
-    { count: scheduledJobsCount },
-    { count: ongoingJobsCount },
-    { count: finishedJobsCount },
-    { count: engineersCount },
-    { data: ongoingAllocations }
+    { data: jobsData },
+    { data: engineersData },
   ] = await Promise.all([
-    supabase.from("jobs").select("*", { count: 'exact', head: true }).eq('status', 'scheduled'),
-    supabase.from("jobs").select("*", { count: 'exact', head: true }).eq('status', 'ongoing'),
-    supabase.from("jobs").select("*", { count: 'exact', head: true }).eq('status', 'finished'),
-    supabase.from("profiles").select("*", { count: 'exact', head: true }).in("role", ["fe", "intern"]),
-    supabase.from("job_allocations").select("engineer_id, jobs!inner(status)").eq("jobs.status", "ongoing")
+    supabase.from("jobs").select("status"),
+    supabase.from("profiles").select("engineer_status").in("role", ["fe", "intern"])
   ]);
 
-  const uniqueEngineersOnJob = new Set(ongoingAllocations?.map(a => a.engineer_id) || []).size;
-  const engineersAtRest = Math.max(0, (engineersCount || 0) - uniqueEngineersOnJob);
+  const scheduledJobsCount = jobsData?.filter(j => j.status === 'scheduled').length || 0;
+  const ongoingJobsCount = jobsData?.filter(j => j.status === 'ongoing').length || 0;
+  const finishedJobsCount = jobsData?.filter(j => j.status === 'finished').length || 0;
+  
+  const engineersCount = engineersData?.length || 0;
+  const onsiteCount = engineersData?.filter(e => e.engineer_status === 'onsite').length || 0;
+  const offsiteCount = engineersCount - onsiteCount;
 
   // Fetch active engineers for the grid
   const { data: engineers } = await supabase
     .from("profiles")
-    .select("id, full_name")
+    .select("id, full_name, nickname, role")
     .in("role", ["fe", "intern"])
     .order("full_name", { ascending: true });
 
@@ -80,85 +77,66 @@ export default async function AdminDashboard() {
     .gte("requested_start_time", thirtyDaysAgo.toISOString())
     .lte("requested_start_time", thirtyDaysFromNow.toISOString());
 
+  const metrics = [
+    { label: "Scheduled Jobs",      value: scheduledJobsCount, icon: Clock,      color: "#D97706", bg: "#FFFBEB" },
+    { label: "Ongoing Jobs",        value: ongoingJobsCount,   icon: Briefcase,  color: "#2563EB", bg: "#EFF6FF" },
+    { label: "Finished Jobs",       value: finishedJobsCount,  icon: CheckCircle,color: "#059669", bg: "#ECFDF5" },
+    { label: "Total Engineers",     value: engineersCount,     icon: Users,      color: "#7C3AED", bg: "#F5F3FF" },
+    { label: "On-site Now",         value: onsiteCount,        icon: MapPin,     color: "#059669", bg: "#ECFDF5", pulse: true },
+    { label: "Off-site / Available",value: offsiteCount,       icon: MapPinOff,  color: "#6B7280", bg: "#F3F4F6" },
+  ];
+
   return (
-    <div className="container" style={{ paddingTop: "2rem", paddingBottom: "2rem" }}>
-      <header className="responsive-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-          <div style={{ backgroundColor: "var(--primary)", padding: "0.5rem 1rem", borderRadius: "var(--radius-md)", display: "flex", alignItems: "center" }}>
-            <Image src="/logo.png" alt="Rapid Systemz" width={100} height={22} style={{ objectFit: "contain" }} priority />
-          </div>
-          <h1 style={{ margin: 0, borderLeft: "2px solid var(--border-color)", paddingLeft: "1rem" }}>Admin Dashboard</h1>
-        </div>
-        <div className="responsive-header-actions">
-          <a href="/admin/engineers" className="btn btn-outline" style={{ borderColor: "var(--secondary)", color: "var(--secondary)" }}>Engineer Tracking</a>
-          <a href="/admin/jobs" className="btn btn-outline">Job Allocation</a>
-          <a href="/admin/resources" className="btn btn-primary">Resource Master</a>
-          <LogoutButton />
-        </div>
-      </header>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "1.5rem", marginBottom: "3rem" }}>
-        {/* Metric Cards */}
-        <div className="glass-panel" style={{ display: "flex", alignItems: "center", gap: "1.5rem", padding: "1.5rem" }}>
-          <div style={{ padding: "1rem", backgroundColor: "rgba(245, 158, 11, 0.1)", borderRadius: "var(--radius-md)", color: "var(--warning)" }}>
-            <Clock size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{scheduledJobsCount || 0}</div>
-            <div style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Scheduled Jobs</div>
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ display: "flex", alignItems: "center", gap: "1.5rem", padding: "1.5rem" }}>
-          <div style={{ padding: "1rem", backgroundColor: "var(--primary-glow)", borderRadius: "var(--radius-md)", color: "var(--primary)" }}>
-            <Briefcase size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{ongoingJobsCount || 0}</div>
-            <div style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Ongoing Jobs</div>
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ display: "flex", alignItems: "center", gap: "1.5rem", padding: "1.5rem" }}>
-          <div style={{ padding: "1rem", backgroundColor: "rgba(16, 185, 129, 0.1)", borderRadius: "var(--radius-md)", color: "var(--success)" }}>
-            <CheckCircle size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{finishedJobsCount || 0}</div>
-            <div style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Finished Jobs</div>
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ display: "flex", alignItems: "center", gap: "1.5rem", padding: "1.5rem" }}>
-          <div style={{ padding: "1rem", backgroundColor: "var(--primary-glow)", borderRadius: "var(--radius-md)", color: "var(--primary)" }}>
-            <Users size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{uniqueEngineersOnJob}</div>
-            <div style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Engineers at Job</div>
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ display: "flex", alignItems: "center", gap: "1.5rem", padding: "1.5rem" }}>
-          <div style={{ padding: "1rem", backgroundColor: "rgba(139, 92, 246, 0.1)", borderRadius: "var(--radius-md)", color: "var(--secondary)" }}>
-            <Users size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{engineersAtRest}</div>
-            <div style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Engineers at Rest</div>
-          </div>
+    <div style={{ paddingBottom: "3rem" }}>
+      {/* Page Header */}
+      <div className="page-header">
+        <div className="page-header-left">
+          <h1 style={{ fontSize: "1.625rem" }}>Dashboard</h1>
+          <p style={{ margin: 0, fontSize: "0.875rem", marginTop: "0.125rem" }}>FSM Operations Overview</p>
         </div>
       </div>
 
+      {/* Metrics Grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1rem", marginBottom: "2.5rem" }}>
+        {metrics.map((m) => {
+          const Icon = m.icon;
+          return (
+            <div key={m.label} className="metric-card">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div className="metric-card-icon" style={{ backgroundColor: m.bg }}>
+                  <Icon size={18} style={{ color: m.color }} />
+                </div>
+                {(m as any).pulse && (
+                  <span className="pulse-indicator" style={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: "var(--success)", display: "block" }} />
+                )}
+              </div>
+              <div>
+                <div className="metric-card-value" style={{ color: m.color }}>{m.value}</div>
+                <div className="metric-card-label">{m.label}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Weekly Schedule Section */}
       <section>
-        <h2 style={{ marginBottom: "1rem" }}>Weekly Schedule Grid</h2>
-        <WeeklyScheduleGrid 
-          engineers={engineers || []} 
-          jobs={(weekJobs as any) || []} 
-          clients={clients || []}
-          contractors={contractors || []}
-        />
+        <div className="section-header" style={{ marginBottom: "1rem" }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: "1.125rem" }}>Weekly Schedule</h2>
+            <p style={{ margin: "0.25rem 0 0", fontSize: "0.8125rem" }}>Engineer job allocations for the current week</p>
+          </div>
+        </div>
+        <div className="glass-panel" style={{ padding: "1.5rem" }}>
+          <WeeklyScheduleGrid
+            engineers={engineers || []}
+            jobs={(weekJobs as any) || []}
+            clients={clients || []}
+            contractors={contractors || []}
+          />
+        </div>
       </section>
     </div>
   );
 }
+

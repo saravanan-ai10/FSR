@@ -54,14 +54,14 @@ export default async function EngineerProfilePage({ params }: { params: Promise<
     .order("allocated_at", { ascending: false });
 
   return (
-    <div className="container" style={{ paddingTop: "2rem", paddingBottom: "4rem" }}>
+    <div style={{ paddingBottom: "4rem" }}>
       <header className="responsive-header">
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
           <Link href="/admin/engineers" className="btn btn-outline" style={{ padding: "0.5rem" }}>
             <ArrowLeft size={18} />
           </Link>
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-            <div style={{ padding: "0.5rem", backgroundColor: "var(--bg-card)", borderRadius: "50%", border: "1px solid var(--border-color)" }}>
+            <div style={{ padding: "0.5rem", backgroundColor: "rgba(79, 70, 229, 0.08)", borderRadius: "50%", border: "1px solid var(--border-color)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <User size={24} color="var(--primary)" />
             </div>
             <div>
