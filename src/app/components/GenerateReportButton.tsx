@@ -29,9 +29,16 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
   };
 
   const calculateHours = (start: string, end: string) => {
-    if (!start || !end) return "0";
+    if (!start || !end) return "0 mins";
     const diffMs = new Date(end).getTime() - new Date(start).getTime();
-    return Math.max(0, diffMs / (1000 * 60 * 60)).toFixed(2);
+    const diffMinutes = Math.max(0, Math.round(diffMs / (1000 * 60)));
+    const hrs = Math.floor(diffMinutes / 60);
+    const mins = diffMinutes % 60;
+    
+    const hText = hrs > 0 ? `${hrs} hr${hrs > 1 ? 's' : ''}` : '';
+    const mText = mins > 0 ? `${mins} min${mins > 1 ? 's' : ''}` : '';
+    
+    return [hText, mText].filter(Boolean).join(' ') || '0 mins';
   };
 
   const generatePDF = async () => {
@@ -156,14 +163,21 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
                     {/* Job Info Grid */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '2px solid black' }}>
                       <div style={{ borderRight: '1px solid black', padding: '10px' }}>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Company Name:</strong> <span>{job.client?.name}</span></div>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Address:</strong> <span>{job.client?.address || 'N/A'}</span></div>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contact Person:</strong> <span>{job.client?.contact_person || 'N/A'}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Company Name:</strong> <span>{job.client_name || '—'}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Address:</strong> <span>{job.client_address || 'N/A'}</span></div>
+                        {job.poc_name && (
+                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contact Person:</strong> <span>{job.poc_name}</span></div>
+                        )}
                       </div>
                       <div style={{ padding: '10px' }}>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '80px' }}>Date:</strong> <span>{formatDate(job.requested_start_time)}</span></div>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '80px' }}>Phone:</strong> <span>{job.client?.contact_phone || 'N/A'}</span></div>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '80px' }}>Ticket No:</strong> <span>{job.ticket_number}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Date:</strong> <span>{formatDate(job.requested_start_time)}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Ticket No:</strong> <span>{job.ticket_number}</span></div>
+                        {job.contractor_ticket_number && (
+                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contractor Ticket:</strong> <span>{job.contractor_ticket_number}</span></div>
+                        )}
+                        {job.poc_contact && (
+                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contact No/Email:</strong> <span>{job.poc_contact}</span></div>
+                        )}
                       </div>
                     </div>
 
@@ -231,7 +245,7 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
                             <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Date attended</th>
                             <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Start Time</th>
                             <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>End Time</th>
-                            <th style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>Hrs Spent</th>
+                            <th style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>Duration</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -250,10 +264,44 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
 
                     {/* Footer Box */}
                     <div style={{ padding: '15px' }}>
-                      <div style={{ display: 'flex', gap: '20px', marginBottom: '15px', fontSize: '14px' }}>
+                      <div style={{ display: 'flex', gap: '30px', marginBottom: '15px', fontSize: '14px', alignItems: 'center' }}>
                         <strong>Work Status:</strong>
-                        <label><input type="radio" checked={!!job.customer_signature} readOnly /> Completed</label>
-                        <label><input type="radio" checked={!job.customer_signature} readOnly /> Follow up / Pending</label>
+                        
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{
+                            width: '16px',
+                            height: '16px',
+                            border: '1px solid black',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                            backgroundColor: 'white',
+                            color: 'black'
+                          }}>
+                            {job.status === 'finished' || job.status === 'completed' ? '✓' : ''}
+                          </div>
+                          <span>Completed</span>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{
+                            width: '16px',
+                            height: '16px',
+                            border: '1px solid black',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                            backgroundColor: 'white',
+                            color: 'black'
+                          }}>
+                            {job.status !== 'finished' && job.status !== 'completed' ? '✓' : ''}
+                          </div>
+                          <span>Follow up / Pending</span>
+                        </div>
                       </div>
                       
                       {!!job.customer_signature && (

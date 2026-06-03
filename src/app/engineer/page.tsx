@@ -36,7 +36,9 @@ export default async function EngineerDashboard() {
         status,
         description,
         requested_start_time,
-        client:clients(name, address, google_map_location)
+        client_name,
+        client_address,
+        client_map_link
       )
     `)
     .eq("engineer_id", user.id);
@@ -51,7 +53,9 @@ export default async function EngineerDashboard() {
         status,
         description,
         requested_start_time,
-        client:clients(name, address, google_map_location)
+        client_name,
+        client_address,
+        client_map_link
       )
     `)
     .eq("engineer_id", user.id);
@@ -90,13 +94,34 @@ export default async function EngineerDashboard() {
 
         {allJobs.map((job: any) => {
           if (!job) return null;
-          const isOngoing = job.status === "ongoing";
-          const isFinished = job.status === "finished" || job.status === "completed";
+          const status = job.status?.toLowerCase();
+          const isOngoing = status === "ongoing";
+          const isFinished = status === "finished" || status === "completed";
+          
+          let borderLeftColor = "transparent";
+          let labelColor = "var(--primary)";
+
+          if (status === 'completed') {
+            borderLeftColor = "var(--success)";
+            labelColor = "var(--success)";
+          } else if (status === 'finished') {
+            borderLeftColor = "#8B5CF6";
+            labelColor = "#8B5CF6";
+          } else if (status === 'ongoing') {
+            borderLeftColor = "#78350F";
+            labelColor = "#78350F";
+          } else if (status === 'scheduled') {
+            borderLeftColor = "#EAB308";
+            labelColor = "#A16207";
+          } else if (status === 'cancelled') {
+            borderLeftColor = "var(--danger)";
+            labelColor = "var(--danger)";
+          }
 
           return (
             <div key={job.id} className="glass-panel" style={{ 
               padding: "1.5rem", 
-              borderLeft: isOngoing ? "4px solid var(--warning)" : "4px solid transparent"
+              borderLeft: `4px solid ${borderLeftColor}`
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.5rem" }}>
                 <div>
@@ -117,7 +142,7 @@ export default async function EngineerDashboard() {
                     )}
                   </h3>
                   <span style={{ 
-                    color: isFinished ? "var(--success)" : isOngoing ? "var(--warning)" : "var(--primary)", 
+                    color: labelColor, 
                     fontWeight: "500", 
                     fontSize: "0.875rem",
                     textTransform: "capitalize"
@@ -127,7 +152,7 @@ export default async function EngineerDashboard() {
                 </div>
                 <div style={{ textAlign: "right", color: "var(--text-muted)", fontSize: "0.875rem" }}>
                   <div>Date: {new Date(job.requested_start_time).toLocaleDateString()}</div>
-                  <div>Client: {job.client?.name}</div>
+                  <div>Client: {job.client_name || '—'}</div>
                 </div>
               </div>
 
@@ -150,20 +175,20 @@ export default async function EngineerDashboard() {
                 </Link>
               )}
 
-              {(job.client?.google_map_location || job.client?.address) && (
+              {(job.client_map_link || job.client_address) && (
                 <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>Job Location</div>
                   
-                  {job.client.address && (
+                  {job.client_address && (
                     <div style={{ fontSize: '0.875rem', color: 'var(--text-main)', lineHeight: '1.4' }}>
-                      {job.client.address}
+                      {job.client_address}
                     </div>
                   )}
 
-                  {job.client.google_map_location && (
+                  {job.client_map_link && (
                     <div style={{ marginTop: '0.25rem' }}>
                       <a 
-                        href={job.client.google_map_location} 
+                        href={job.client_map_link} 
                         target="_blank" 
                         rel="noopener noreferrer" 
                         className="btn btn-outline"

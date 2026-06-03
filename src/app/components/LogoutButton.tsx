@@ -14,9 +14,9 @@ export default function LogoutButton({ className, style }: { className?: string,
         justifyContent: 'center',
         gap: '0.5rem',
         width: '100%',
-        color: 'var(--text-muted)',
+        color: '#DC2626',
         fontSize: '0.875rem',
-        fontWeight: 500,
+        fontWeight: 600,
         ...style
       }}
     >

@@ -7,7 +7,7 @@ export default function ExportCsvButton({ data }: { data: any[] }) {
     if (!data || data.length === 0) return;
 
     // Define the headers based on our detailed table
-    const headers = ['Date', 'Ticket', 'Status', 'Client', 'Contractor', 'Engineer', 'Total Time (Hrs)', 'Onsite Time (Hrs)'];
+    const headers = ['Date', 'Ticket', 'Status', 'Client', 'Contractor', 'Engineer', 'Total Time', 'Onsite Time'];
     
     // Map data to rows
     const rows = data.map(row => [
@@ -17,8 +17,8 @@ export default function ExportCsvButton({ data }: { data: any[] }) {
       `"${row.client_name}"`, // Quote strings that might have commas
       `"${row.contractor_name}"`,
       `"${row.engineer?.full_name || ''}"`,
-      row.total_hours,
-      row.onsite_hours
+      `"${row.total_duration || `${row.total_hours} hrs`}"`,
+      `"${row.onsite_duration || `${row.onsite_hours} hrs`}"`
     ]);
 
     // Combine headers and rows

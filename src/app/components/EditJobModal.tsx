@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Edit2, X } from 'lucide-react'
 import { updateJobDetails } from '@/app/actions/job'
+import DateTimePicker from './DateTimePicker'
 
 interface Resource {
   id: string;
@@ -28,7 +29,12 @@ export default function EditJobModal({
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const [selectedContractorId, setSelectedContractorId] = useState<string>(job.contractor_id || '')
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    setSelectedContractorId(job.contractor_id || '')
+  }, [job])
 
   useEffect(() => {
     return () => {
@@ -36,10 +42,18 @@ export default function EditJobModal({
     }
   }, [])
 
-  // Format datetime-local string (YYYY-MM-DDThh:mm)
+  // Format datetime-local string (YYYY-MM-DDThh:mm) and round to nearest 15 minutes
   const formatForInput = (isoString: string) => {
     if (!isoString) return ''
     const date = new Date(isoString)
+    
+    // Round to nearest 15 minutes
+    const minutes = date.getMinutes()
+    const roundedMinutes = Math.round(minutes / 15) * 15
+    date.setMinutes(roundedMinutes)
+    date.setSeconds(0)
+    date.setMilliseconds(0)
+
     // Adjust for local timezone offset to display correctly in the input
     const tzOffset = date.getTimezoneOffset() * 60000
     const localISOTime = (new Date(date.getTime() - tzOffset)).toISOString().slice(0, 16)
@@ -135,13 +149,20 @@ export default function EditJobModal({
 
               <div className="responsive-form-grid">
                 <div>
-                  <label>Ticket Number</label>
-                  <input type="text" name="ticketNo" required disabled={isPending || !isEditing} defaultValue={job.ticket_number} />
+                  <label>Rapid Systems Ticket Number</label>
+                  <input 
+                    type="text" 
+                    name="ticketNo" 
+                    required 
+                    readOnly 
+                    style={{ opacity: 0.85, cursor: 'not-allowed', backgroundColor: 'rgba(229, 231, 235, 0.1)' }} 
+                    defaultValue={job.ticket_number} 
+                  />
                 </div>
                 
                 <div>
                   <label>Requested Date & Time</label>
-                  <input type="datetime-local" name="requestedTime" required disabled={isPending || !isEditing} defaultValue={formatForInput(job.requested_start_time)} />
+                  <DateTimePicker name="requestedTime" required disabled={isPending || !isEditing} defaultValue={formatForInput(job.requested_start_time)} />
                 </div>
 
                 <div>
@@ -150,24 +171,66 @@ export default function EditJobModal({
                     <option value="scheduled">Scheduled</option>
                     <option value="ongoing">Ongoing</option>
                     <option value="finished">Finished</option>
+                    <option value="cancelled">Cancelled</option>
                   </select>
                 </div>
 
                 <div>
-                  <label>Client</label>
-                  <select name="clientId" required disabled={isPending || !isEditing} defaultValue={job.client_id}>
-                    <option value="">Select a Client...</option>
-                    {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
+                  <label>Client Name</label>
+                  <input type="text" name="clientName" required disabled={isPending || !isEditing} defaultValue={job.client_name || ''} placeholder="e.g. ABC Corporation" />
+                </div>
+
+                <div>
+                  <label>Client Address</label>
+                  <input type="text" name="clientAddress" disabled={isPending || !isEditing} defaultValue={job.client_address || ''} placeholder="e.g. 123 Main St, KL" />
                 </div>
 
                 <div>
                   <label>Main Contractor</label>
-                  <select name="contractorId" required disabled={isPending || !isEditing} defaultValue={job.contractor_id}>
+                  <select 
+                    name="contractorId" 
+                    required 
+                    disabled={isPending || !isEditing} 
+                    value={selectedContractorId}
+                    onChange={(e) => setSelectedContractorId(e.target.value)}
+                  >
                     <option value="">Select a Contractor...</option>
-                    {contractors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    <option value="self">Self (Rapid Systems Direct Works)</option>
+                    {contractors.map(c => {
+                      if (c.name?.toLowerCase() === 'self') return null;
+                      return <option key={c.id} value={c.id}>{c.name}</option>;
+                    })}
                   </select>
                 </div>
+
+                {selectedContractorId && selectedContractorId !== 'self' && contractors.find(c => c.id === selectedContractorId)?.name?.toLowerCase() !== 'self' && (
+                  <div>
+                    <label>Contractor Ticket Number</label>
+                    <input 
+                      type="text" 
+                      name="contractorTicketNo" 
+                      required 
+                      disabled={isPending || !isEditing} 
+                      defaultValue={job.contractor_ticket_number || ''} 
+                      placeholder="e.g. T-99238" 
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label>Google Maps Link (Optional)</label>
+                <input type="url" name="clientMapLink" disabled={isPending || !isEditing} defaultValue={job.client_map_link || ''} placeholder="https://maps.google.com/..." />
+              </div>
+
+              <div>
+                <label>PoC Name (Point of Contact)</label>
+                <input type="text" name="pocName" disabled={isPending || !isEditing} defaultValue={job.poc_name || ''} placeholder="e.g. John Doe" />
+              </div>
+
+              <div>
+                <label>PoC Contact (Phone/Email)</label>
+                <input type="text" name="pocContact" disabled={isPending || !isEditing} defaultValue={job.poc_contact || ''} placeholder="e.g. +6012-3456789" />
               </div>
 
               <div>

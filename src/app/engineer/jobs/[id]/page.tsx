@@ -31,7 +31,6 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
     .from("jobs")
     .select(`
       *,
-      client:clients(name, contact_email, contact_phone),
       contractor:contractors(name, contact_email, contact_phone)
     `)
     .eq("id", jobId)
@@ -46,19 +45,31 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
     );
   }
 
-  // Verify the engineer is allocated to this job
-  const { data: allocation } = await supabase
-    .from("job_allocations")
-    .select("id")
-    .eq("job_id", jobId)
-    .eq("engineer_id", user.id)
-    .single();
+  // Verify the engineer is either allocated or has logged historical visits for this job
+  const [
+    { data: allocation },
+    { data: hasLog }
+  ] = await Promise.all([
+    supabase
+      .from("job_allocations")
+      .select("id")
+      .eq("job_id", jobId)
+      .eq("engineer_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("job_logs")
+      .select("id")
+      .eq("job_id", jobId)
+      .eq("engineer_id", user.id)
+      .limit(1)
+      .maybeSingle()
+  ]);
 
-  if (!allocation) {
+  if (!allocation && !hasLog) {
     return (
       <div className="container" style={{ paddingTop: "2rem", textAlign: "center" }}>
         <h1>Unauthorized</h1>
-        <p>You are not assigned to this job.</p>
+        <p>You are not currently assigned to this job and have no historical execution logs for it.</p>
         <Link href="/engineer" className="btn btn-outline" style={{ display: "inline-block", marginTop: "1rem" }}>Back to Dashboard</Link>
       </div>
     );
@@ -118,9 +129,20 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
                 <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block" }}>Client</span>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: "bold" }}>
                   <Building size={16} />
-                  {job.client?.name}
+                  {job.client_name || '—'}
+                  {job.client_map_link && (
+                    <a href={job.client_map_link} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.8rem", color: "var(--primary)", fontWeight: 400, marginLeft: "0.5rem" }}>📍 Map</a>
+                  )}
                 </div>
-                {job.client?.contact_phone && <div style={{ fontSize: "0.875rem", marginTop: "0.25rem" }}>Phone: {job.client.contact_phone}</div>}
+                {job.client_address && (
+                  <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.25rem", paddingLeft: "1.5rem" }}>{job.client_address}</div>
+                )}
+                {(job.poc_name || job.poc_contact) && (
+                  <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.5rem", paddingLeft: "1.5rem", display: "flex", flexDirection: "column", gap: "0.15rem" }}>
+                    {job.poc_name && <span>PoC: <strong>{job.poc_name}</strong></span>}
+                    {job.poc_contact && <span>Contact: <strong>{job.poc_contact}</strong></span>}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -129,6 +151,11 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
                   <Building size={16} />
                   {job.contractor?.name}
                 </div>
+                {job.contractor_ticket_number && (
+                  <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.25rem", paddingLeft: "1.5rem" }}>
+                    Ticket #: <strong>{job.contractor_ticket_number}</strong>
+                  </div>
+                )}
               </div>
             </div>
             

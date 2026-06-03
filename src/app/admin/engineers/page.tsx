@@ -31,7 +31,7 @@ export default async function EngineersList() {
       active_job_id,
       status_updated_at,
       job_allocations(
-        job:jobs(id, ticket_number, status, client:clients(name))
+        job:jobs(id, ticket_number, status)
       )
     `)
     .in("role", ["fe", "intern"])
@@ -67,108 +67,144 @@ export default async function EngineersList() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: "1rem" }}>
-        {engineers?.map((eng: any) => {
-          const isOnsite = eng.engineer_status === 'onsite';
-          const allocations = eng.job_allocations || [];
-          const activeAllocations = allocations.filter((a: any) =>
-            a.job?.status === 'ongoing' || a.job?.status === 'scheduled' || a.job?.status === 'finished'
-          );
-          const statusAge = eng.status_updated_at
-            ? Math.round((Date.now() - new Date(eng.status_updated_at).getTime()) / 60000)
-            : null;
-          const avatarColor = getAvatarColor(eng.full_name || 'A');
-          const initials = getInitials(eng.full_name || 'N/A');
+      <div className="glass-panel responsive-table-wrapper">
+        <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+          <thead>
+            <tr style={{ borderBottom: "1px solid var(--border-color)" }}>
+              <th style={{ padding: "1rem" }}>Engineer</th>
+              <th style={{ padding: "1rem" }}>Role</th>
+              <th style={{ padding: "1rem" }}>Status</th>
+              <th style={{ padding: "1rem" }}>Details</th>
+              <th style={{ padding: "1rem" }}>Active Tickets</th>
+              <th style={{ padding: "1rem", textAlign: "right" }}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {engineers?.map((eng: any) => {
+              const isOnsite = eng.engineer_status === 'onsite';
+              const allocations = eng.job_allocations || [];
+              const activeAllocations = allocations.filter((a: any) =>
+                a.job?.status === 'ongoing' || a.job?.status === 'scheduled' || a.job?.status === 'finished'
+              );
+              const statusAge = eng.status_updated_at
+                ? Math.round((Date.now() - new Date(eng.status_updated_at).getTime()) / 60000)
+                : null;
+              const avatarColor = getAvatarColor(eng.full_name || 'A');
+              const initials = getInitials(eng.full_name || 'N/A');
 
-          return (
-            <Link href={`/admin/engineers/${eng.id}`} key={eng.id} style={{ textDecoration: "none", color: "inherit" }}>
-              <div className="glass-panel" style={{
-                padding: "1.25rem",
-                cursor: "pointer",
-                transition: "all 0.18s ease",
-              }}>
-                {/* Top row: Avatar + Name + Status badge */}
-                <div style={{ display: "flex", alignItems: "center", gap: "0.875rem", marginBottom: "1rem" }}>
-                  {/* Avatar with status dot */}
-                  <div style={{ position: "relative", flexShrink: 0 }}>
-                    <div style={{
-                      width: "2.75rem", height: "2.75rem",
-                      borderRadius: "50%",
-                      backgroundColor: avatarColor,
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      color: "white", fontSize: "0.875rem", fontWeight: 700,
-                      letterSpacing: "0.05em",
+              return (
+                <tr key={eng.id} style={{ borderBottom: "1px solid var(--border-color)" }}>
+                  {/* Engineer name and avatar */}
+                  <td style={{ padding: "1rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                      <div style={{
+                        width: "2.25rem", height: "2.25rem",
+                        borderRadius: "50%",
+                        backgroundColor: avatarColor,
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        color: "white", fontSize: "0.8125rem", fontWeight: 700,
+                        letterSpacing: "0.05em",
+                        flexShrink: 0
+                      }}>
+                        {initials}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 600, color: "var(--text-main)", fontSize: "0.9375rem" }}>
+                          {eng.full_name}
+                        </div>
+                        <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                          {eng.email}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  
+                  {/* Role */}
+                  <td style={{ padding: "1rem", fontSize: "0.875rem", color: "var(--text-main)" }}>
+                    <span style={{ 
+                      padding: "0.25rem 0.5rem", 
+                      backgroundColor: eng.role === 'fe' ? "rgba(37, 99, 235, 0.08)" : "rgba(124, 58, 237, 0.08)", 
+                      color: eng.role === 'fe' ? "var(--primary)" : "var(--secondary)",
+                      borderRadius: "var(--radius-sm)", 
+                      fontSize: "0.75rem",
+                      fontWeight: 600
                     }}>
-                      {initials}
-                    </div>
-                    <span style={{
-                      position: "absolute", bottom: 1, right: 1,
-                      width: 11, height: 11, borderRadius: "50%",
-                      backgroundColor: isOnsite ? "#059669" : "#9CA3AF",
-                      border: "2px solid white",
-                      display: "block",
-                    }} />
-                  </div>
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: "0.9375rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: "var(--text-main)" }}>
-                      {eng.full_name}
-                    </div>
-                    <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "capitalize", marginTop: "0.125rem" }}>
                       {eng.role === 'fe' ? 'Field Engineer' : 'Intern'}
-                    </div>
-                  </div>
+                    </span>
+                  </td>
 
-                  <span className={`badge ${isOnsite ? 'badge-success' : 'badge-neutral'}`}>
-                    {isOnsite ? <MapPin size={10} /> : <MapPinOff size={10} />}
-                    {isOnsite ? 'On-site' : 'Off-site'}
-                  </span>
-                </div>
+                  {/* Status */}
+                  <td style={{ padding: "1rem" }}>
+                    <span className={`badge ${isOnsite ? 'badge-success' : 'badge-neutral'}`} style={{ display: "inline-flex", gap: "0.375rem" }}>
+                      {isOnsite ? <span className="pulse-indicator" style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "var(--success)", display: "inline-block" }} /> : <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "var(--text-muted)", display: "inline-block" }} />}
+                      {isOnsite ? 'On-site' : 'Off-site'}
+                    </span>
+                  </td>
 
-                {/* Status detail */}
-                <div style={{
-                  padding: "0.625rem 0.75rem",
-                  backgroundColor: isOnsite ? "var(--success-bg)" : "var(--bg-muted)",
-                  borderRadius: "var(--radius-md)",
-                  display: "flex", alignItems: "center", gap: "0.625rem",
-                  border: `1px solid ${isOnsite ? "var(--success-border)" : "var(--border-color)"}`,
-                }}>
-                  {isOnsite ? <Activity size={14} color="var(--success)" /> : <Briefcase size={14} color="var(--text-muted)" />}
-                  <div style={{ fontSize: "0.8125rem" }}>
+                  {/* Details */}
+                  <td style={{ padding: "1rem", fontSize: "0.875rem", color: "var(--text-main)" }}>
                     {isOnsite ? (
-                      <>
+                      <div>
                         <span style={{ color: "var(--success)", fontWeight: 600 }}>Currently on-site</span>
-                        {statusAge !== null && <span style={{ color: "var(--text-muted)", marginLeft: "0.4rem" }}>· {statusAge < 1 ? 'just now' : `${statusAge}m ago`}</span>}
-                      </>
+                        {statusAge !== null && (
+                          <span style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginLeft: "0.4rem" }}>
+                            ({statusAge < 1 ? 'just now' : `${statusAge}m ago`})
+                          </span>
+                        )}
+                      </div>
                     ) : (
                       <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>Available</span>
                     )}
-                  </div>
-                </div>
+                  </td>
 
-                {/* Active tickets */}
-                {activeAllocations.length > 0 && (
-                  <div style={{ marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid var(--border-color)" }}>
-                    {activeAllocations.slice(0, 2).map((alloc: any) => (
-                      <div key={alloc.job?.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.78rem", color: "var(--text-muted)", padding: "0.2rem 0" }}>
-                        <span style={{ fontFamily: "monospace" }}>#{alloc.job?.ticket_number}</span>
-                        <span style={{ color: alloc.job?.status === 'ongoing' ? "var(--warning)" : "var(--text-subtle)", textTransform: "capitalize", fontWeight: 500 }}>{alloc.job?.status}</span>
+                  {/* Active tickets */}
+                  <td style={{ padding: "1rem" }}>
+                    {activeAllocations.length === 0 ? (
+                      <span style={{ color: "var(--text-muted)", fontSize: "0.8125rem", fontStyle: "italic" }}>No active tickets</span>
+                    ) : (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
+                        {activeAllocations.map((alloc: any) => (
+                          <Link 
+                            key={alloc.job?.id}
+                            href={`/admin/jobs/${alloc.job?.id}`}
+                            className="badge badge-neutral"
+                            style={{ 
+                              fontFamily: "monospace", 
+                              textDecoration: "none",
+                              fontSize: "0.75rem",
+                              padding: "0.25rem 0.5rem",
+                              border: alloc.job?.status === 'ongoing' ? '1px solid var(--warning-border)' : '1px solid var(--border-color)',
+                              color: alloc.job?.status === 'ongoing' ? 'var(--warning)' : 'var(--text-muted)'
+                            }}
+                          >
+                            #{alloc.job?.ticket_number}
+                          </Link>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Link>
-          );
-        })}
+                    )}
+                  </td>
 
-        {(!engineers || engineers.length === 0) && (
-          <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "4rem 2rem", color: "var(--text-muted)" }}>
-            <div style={{ fontSize: "2.5rem", marginBottom: "0.75rem" }}>👤</div>
-            <h3 style={{ color: "var(--text-main)" }}>No engineers yet</h3>
-            <p>Add engineers in the Resource Master.</p>
-          </div>
-        )}
+                  {/* Actions */}
+                  <td style={{ padding: "1rem", textAlign: "right" }}>
+                    <Link href={`/admin/engineers/${eng.id}`} className="btn btn-outline btn-sm" style={{ padding: "0.375rem 0.75rem", fontSize: "0.8125rem", textDecoration: "none", display: "inline-block" }}>
+                      View Profile
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+
+            {(!engineers || engineers.length === 0) && (
+              <tr>
+                <td colSpan={6} style={{ textAlign: "center", padding: "4rem 2rem", color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: "2.5rem", marginBottom: "0.75rem" }}>👤</div>
+                  <h3 style={{ color: "var(--text-main)", margin: 0 }}>No engineers yet</h3>
+                  <p style={{ margin: "0.25rem 0 0 0" }}>Add engineers in the Resource Master.</p>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

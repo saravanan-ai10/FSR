@@ -8,6 +8,8 @@ import EditAllocationForm from "@/app/components/EditAllocationForm";
 import RescheduleVisitModal from "@/app/components/RescheduleVisitModal";
 import LockTicketButton from "@/app/components/LockTicketButton";
 import GenerateInvoiceButton from "@/app/components/GenerateInvoiceButton";
+import CancelTicketButton from "@/app/components/CancelTicketButton";
+import { Ban } from "lucide-react";
 
 export default async function AdminJobDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -33,7 +35,6 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
     .from("jobs")
     .select(`
       *,
-      client:clients(name, contact_email, contact_phone),
       contractor:contractors(name, contact_email, contact_phone),
       allocations:job_allocations(engineer:profiles(id, full_name, role))
     `)
@@ -78,6 +79,20 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
   const isLocked = job.status === 'completed';
   const isOngoing = job.status === 'ongoing';
 
+  const status = job.status?.toLowerCase();
+  let statusBadgeStyle = { bg: "var(--primary-glow)", color: "var(--primary)" };
+  if (status === 'completed') {
+    statusBadgeStyle = { bg: "rgba(16, 185, 129, 0.1)", color: "var(--success)" };
+  } else if (status === 'finished') {
+    statusBadgeStyle = { bg: "rgba(139, 92, 246, 0.1)", color: "#6D28D9" };
+  } else if (status === 'ongoing') {
+    statusBadgeStyle = { bg: "rgba(120, 53, 15, 0.1)", color: "#78350F" };
+  } else if (status === 'scheduled') {
+    statusBadgeStyle = { bg: "rgba(234, 179, 8, 0.1)", color: "#A16207" };
+  } else if (status === 'cancelled') {
+    statusBadgeStyle = { bg: "rgba(239, 68, 68, 0.1)", color: "var(--danger)" };
+  }
+
   return (
     <div style={{ paddingBottom: "4rem" }}>
       <header className="responsive-header">
@@ -91,8 +106,8 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
         <div className="responsive-header-actions">
           <span style={{ 
             padding: "0.5rem 1rem", 
-            backgroundColor: isFinished ? "rgba(16, 185, 129, 0.1)" : isOngoing ? "rgba(245, 158, 11, 0.1)" : "var(--primary-glow)", 
-            color: isFinished ? "var(--success)" : isOngoing ? "var(--warning)" : "var(--primary)",
+            backgroundColor: statusBadgeStyle.bg, 
+            color: statusBadgeStyle.color,
             borderRadius: "var(--radius-md)", 
             fontWeight: "bold",
             textTransform: "capitalize"
@@ -122,8 +137,20 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
                 <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block" }}>Client</span>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: "bold" }}>
                   <Building size={16} />
-                  {job.client?.name}
+                  {job.client_name || '—'}
+                  {job.client_map_link && (
+                    <a href={job.client_map_link} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.8rem", color: "var(--primary)", fontWeight: 400, marginLeft: "0.5rem" }}>📍 Map</a>
+                  )}
                 </div>
+                {job.client_address && (
+                  <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.25rem", paddingLeft: "1.5rem" }}>{job.client_address}</div>
+                )}
+                {(job.poc_name || job.poc_contact) && (
+                  <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.5rem", paddingLeft: "1.5rem", display: "flex", flexDirection: "column", gap: "0.15rem" }}>
+                    {job.poc_name && <span>PoC: <strong>{job.poc_name}</strong></span>}
+                    {job.poc_contact && <span>Contact: <strong>{job.poc_contact}</strong></span>}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -132,6 +159,11 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
                   <Building size={16} />
                   {job.contractor?.name}
                 </div>
+                {job.contractor_ticket_number && (
+                  <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.25rem", paddingLeft: "1.5rem" }}>
+                    Ticket #: <strong>{job.contractor_ticket_number}</strong>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -171,6 +203,9 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
               {!isLocked && (job.status === 'finished' || job.status === 'ongoing') && (
                 <LockTicketButton jobId={job.id} />
               )}
+              {!isLocked && job.status !== 'cancelled' && (
+                <CancelTicketButton jobId={job.id} />
+              )}
               {isLocked && (
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: '0.5rem',
@@ -180,6 +215,17 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
                   color: 'var(--success)', fontWeight: 'bold', fontSize: '0.85rem'
                 }}>
                   <ShieldCheck size={15} /> Ticket is Locked
+                </div>
+              )}
+              {job.status === 'cancelled' && (
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: '0.5rem',
+                  padding: '0.6rem 1rem', borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'rgba(239,68,68,0.08)',
+                  border: '1px solid rgba(239,68,68,0.3)',
+                  color: 'var(--danger)', fontWeight: 'bold', fontSize: '0.85rem'
+                }}>
+                  <Ban size={15} /> Ticket is Cancelled
                 </div>
               )}
             </div>

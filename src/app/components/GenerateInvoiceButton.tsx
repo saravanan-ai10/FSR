@@ -30,6 +30,17 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
     return Math.max(0, diffMs / (1000 * 60 * 60)); 
   };
 
+  const formatDuration = (hoursDecimal: number) => {
+    const totalMinutes = Math.round(hoursDecimal * 60);
+    const hrs = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    
+    const hText = hrs > 0 ? `${hrs} hr${hrs > 1 ? 's' : ''}` : '';
+    const mText = mins > 0 ? `${mins} min${mins > 1 ? 's' : ''}` : '';
+    
+    return [hText, mText].filter(Boolean).join(' ') || '0 mins';
+  };
+
   const totalOnsiteHours = logs.reduce((total, log) => total + getHours(log.onsite_arrival, log.onsite_depart), 0);
   
   const subtotal = billingMode === 'hourly' 
@@ -121,7 +132,7 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
                       style={{ width: '100%' }}
                     />
                     <div style={{ marginTop: "0.5rem", fontSize: "0.875rem", color: "var(--text-muted)" }}>
-                      Total Onsite Hours: <strong>{totalOnsiteHours.toFixed(2)} hrs</strong>
+                      Total Onsite Hours: <strong>{formatDuration(totalOnsiteHours)} ({totalOnsiteHours.toFixed(2)} hrs)</strong>
                     </div>
                   </div>
                 ) : (
@@ -189,14 +200,14 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
                   {/* Bill To */}
                   <div style={{ marginBottom: "40px" }}>
                     <div style={{ fontWeight: "bold", fontSize: "14px", color: "#64748b", textTransform: "uppercase", marginBottom: "10px" }}>Bill To:</div>
-                    <h3 style={{ margin: "0 0 5px 0", color: "#0f172a" }}>{job.client?.name}</h3>
-                    {job.client?.contact_email && <div style={{ fontSize: "14px" }}>{job.client.contact_email}</div>}
-                    {job.client?.contact_phone && <div style={{ fontSize: "14px" }}>{job.client.contact_phone}</div>}
+                    <h3 style={{ margin: "0 0 5px 0", color: "#0f172a" }}>{job.client_name || '—'}</h3>
+                    {job.client_address && <div style={{ fontSize: "14px", color: "#64748b" }}>{job.client_address}</div>}
                   </div>
 
                   {/* Ticket Details */}
                   <div style={{ backgroundColor: "#f8fafc", padding: "15px", borderRadius: "8px", marginBottom: "30px", fontSize: "14px" }}>
-                    <strong>Job Reference:</strong> Ticket #{job.ticket_number}<br/>
+                    <strong>Job Reference:</strong> Ticket #{job.ticket_number}
+                    {job.contractor_ticket_number && ` (Contractor Ticket: #${job.contractor_ticket_number})`}<br/>
                     <strong>Service Date:</strong> {new Date(job.requested_start_time).toLocaleDateString()}
                   </div>
 
@@ -214,7 +225,7 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
                       {billingMode === 'hourly' ? (
                         <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                           <td style={{ padding: "12px", fontSize: "14px" }}>
-                            <strong>Onsite Technical Services</strong><br/>
+                            <strong>Onsite Technical Services ({formatDuration(totalOnsiteHours)})</strong><br/>
                             <span style={{ color: "#64748b", fontSize: "12px" }}>Professional field service and datacenter maintenance</span>
                           </td>
                           <td style={{ padding: "12px", textAlign: "right", fontSize: "14px" }}>{totalOnsiteHours.toFixed(2)}</td>

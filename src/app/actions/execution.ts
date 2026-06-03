@@ -22,6 +22,18 @@ async function verifyEngineer() {
   return { supabase, adminSupabase, user }
 }
 
+function roundToNearest15(dateString: string): string {
+  if (!dateString) return dateString
+  const date = new Date(dateString)
+  if (isNaN(date.getTime())) return dateString
+  const minutes = date.getMinutes()
+  const rounded = Math.round(minutes / 15) * 15
+  date.setMinutes(rounded)
+  date.setSeconds(0)
+  date.setMilliseconds(0)
+  return date.toISOString()
+}
+
 export async function updateJobLog(formData: FormData) {
   try {
     const { supabase, adminSupabase, user } = await verifyEngineer()
@@ -75,12 +87,12 @@ export async function updateJobLog(formData: FormData) {
       updated_at: new Date().toISOString()
     }
 
-    if (startHome) logData.start_from_home = new Date(startHome).toISOString()
-    if (onsiteArrival) logData.onsite_arrival = new Date(onsiteArrival).toISOString()
-    if (activityStart) logData.activity_start = new Date(activityStart).toISOString()
-    if (activityEnd) logData.activity_end = new Date(activityEnd).toISOString()
-    if (onsiteDepart) logData.onsite_depart = new Date(onsiteDepart).toISOString()
-    if (endHome) logData.end_reached_home = new Date(endHome).toISOString()
+    if (startHome) logData.start_from_home = roundToNearest15(startHome)
+    if (onsiteArrival) logData.onsite_arrival = roundToNearest15(onsiteArrival)
+    if (activityStart) logData.activity_start = roundToNearest15(activityStart)
+    if (activityEnd) logData.activity_end = roundToNearest15(activityEnd)
+    if (onsiteDepart) logData.onsite_depart = roundToNearest15(onsiteDepart)
+    if (endHome) logData.end_reached_home = roundToNearest15(endHome)
     
     // Add new fields to the individual log
     if (summary) logData.summary = summary
@@ -115,9 +127,9 @@ export async function updateJobLog(formData: FormData) {
     const jobUpdate: any = {}
     if (status) jobUpdate.status = status
     if (activityStart && !job.actual_start_time) {
-      jobUpdate.actual_start_time = new Date(activityStart).toISOString()
+      jobUpdate.actual_start_time = roundToNearest15(activityStart)
     }
-    if (activityEnd) jobUpdate.actual_end_time = new Date(activityEnd).toISOString()
+    if (activityEnd) jobUpdate.actual_end_time = roundToNearest15(activityEnd)
 
     if (Object.keys(jobUpdate).length > 0) {
       const { error: jobUpdateError } = await adminSupabase

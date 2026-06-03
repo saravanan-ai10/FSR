@@ -56,10 +56,10 @@ export default async function AdminDashboard() {
 
   // Fetch jobs for the grid (fetching a wide range, the grid will filter to current week)
   const today = new Date();
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(today.getDate() - 30);
-  const thirtyDaysFromNow = new Date();
-  thirtyDaysFromNow.setDate(today.getDate() + 30);
+  const ninetyDaysAgo = new Date();
+  ninetyDaysAgo.setDate(today.getDate() - 90);
+  const ninetyDaysFromNow = new Date();
+  ninetyDaysFromNow.setDate(today.getDate() + 90);
 
   const { data: weekJobs } = await supabase
     .from("jobs")
@@ -74,8 +74,8 @@ export default async function AdminDashboard() {
       contractor:contractors(name),
       allocations:job_allocations(engineer:profiles(id))
     `)
-    .gte("requested_start_time", thirtyDaysAgo.toISOString())
-    .lte("requested_start_time", thirtyDaysFromNow.toISOString());
+    .gte("requested_start_time", ninetyDaysAgo.toISOString())
+    .lte("requested_start_time", ninetyDaysFromNow.toISOString());
 
   const metrics = [
     { label: "Scheduled Jobs",      value: scheduledJobsCount, icon: Clock,      color: "#D97706", bg: "#FFFBEB" },

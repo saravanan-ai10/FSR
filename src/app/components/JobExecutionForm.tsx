@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { updateJobLog, saveCustomerSignoff } from '@/app/actions/execution'
 import { Plus, Trash2, PenTool, Star, CheckCircle2 } from 'lucide-react'
+import DateTimePicker from './DateTimePicker'
 
 export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] }) {
   const [currentLog, setCurrentLog] = useState<any>(logs?.[0] || null)
@@ -150,12 +151,19 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
   const isFinished = job.status === 'completed' || job.status === 'finished'
   const isOngoing = job.status === 'ongoing' || isFinished
 
-  // Convert UTC timestamp strings to local datetime-local format
+  // Convert UTC timestamp strings to local datetime-local format and round to nearest 15 mins
   const toLocalISO = (dateStr: string) => {
     if (!dateStr) return ''
     try {
       const d = new Date(dateStr)
       if (isNaN(d.getTime())) return ''
+      
+      const mins = d.getMinutes()
+      const roundedMins = Math.round(mins / 15) * 15
+      d.setMinutes(roundedMins)
+      d.setSeconds(0)
+      d.setMilliseconds(0)
+
       return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
     } catch {
       return ''
@@ -259,32 +267,32 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
         {/* Timings */}
         <div>
           <label>Start Time (From Home)</label>
-          <input type="datetime-local" name="startHome" defaultValue={toLocalISO(currentLog?.start_from_home)} disabled={isPending} />
+          <DateTimePicker name="startHome" defaultValue={toLocalISO(currentLog?.start_from_home)} disabled={isPending} />
         </div>
 
         <div>
           <label>Onsite Arrival Time</label>
-          <input type="datetime-local" name="onsiteArrival" defaultValue={toLocalISO(currentLog?.onsite_arrival)} disabled={isPending} />
+          <DateTimePicker name="onsiteArrival" defaultValue={toLocalISO(currentLog?.onsite_arrival)} disabled={isPending} />
         </div>
 
         <div>
           <label>Activity Start Time</label>
-          <input type="datetime-local" name="activityStart" defaultValue={toLocalISO(currentLog?.activity_start)} disabled={isPending} />
+          <DateTimePicker name="activityStart" defaultValue={toLocalISO(currentLog?.activity_start)} disabled={isPending} />
         </div>
 
         <div>
           <label>Activity End Time</label>
-          <input type="datetime-local" name="activityEnd" defaultValue={toLocalISO(currentLog?.activity_end)} disabled={isPending} />
+          <DateTimePicker name="activityEnd" defaultValue={toLocalISO(currentLog?.activity_end)} disabled={isPending} />
         </div>
 
         <div>
           <label>Onsite Depart Time</label>
-          <input type="datetime-local" name="onsiteDepart" defaultValue={toLocalISO(currentLog?.onsite_depart)} disabled={isPending} />
+          <DateTimePicker name="onsiteDepart" defaultValue={toLocalISO(currentLog?.onsite_depart)} disabled={isPending} />
         </div>
 
         <div>
           <label>End Time (Reached Home)</label>
-          <input type="datetime-local" name="endHome" defaultValue={toLocalISO(currentLog?.end_reached_home)} disabled={isPending} />
+          <DateTimePicker name="endHome" defaultValue={toLocalISO(currentLog?.end_reached_home)} disabled={isPending} />
         </div>
 
         {/* Parts */}
@@ -367,14 +375,57 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
           <div style={{ display: "grid", gap: "1.5rem" }}>
             
             <div style={{ padding: '1rem', backgroundColor: 'white', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
-              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Ticket Status (After today's visit):</label>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.75rem', color: 'var(--text-main)' }}>Ticket Status (After today's visit):</label>
               <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                  <input type="radio" name="customerConfirmStatus" value="finished" checked={!isFollowUp} onChange={() => setIsFollowUp(false)} /> Work Completed (Close Ticket)
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                  <input type="radio" name="customerConfirmStatus" value="ongoing" checked={isFollowUp} onChange={() => setIsFollowUp(true)} /> Requires Follow-up (Keep Ticket Open)
-                </label>
+                <div 
+                  onClick={() => setIsFollowUp(false)} 
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: 'pointer', userSelect: 'none' }}
+                >
+                  <div style={{
+                    width: '18px',
+                    height: '18px',
+                    border: '2px solid var(--primary)',
+                    borderRadius: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: !isFollowUp ? 'var(--primary)' : 'transparent',
+                    transition: 'all 0.2s ease',
+                    color: 'white',
+                    fontSize: '12px',
+                    fontWeight: 'bold'
+                  }}>
+                    {!isFollowUp && '✓'}
+                  </div>
+                  <span style={{ fontSize: '0.875rem', color: 'var(--text-main)', fontWeight: !isFollowUp ? '600' : '400' }}>
+                    Work Completed (Close Ticket)
+                  </span>
+                </div>
+
+                <div 
+                  onClick={() => setIsFollowUp(true)} 
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: 'pointer', userSelect: 'none' }}
+                >
+                  <div style={{
+                    width: '18px',
+                    height: '18px',
+                    border: '2px solid var(--primary)',
+                    borderRadius: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isFollowUp ? 'var(--primary)' : 'transparent',
+                    transition: 'all 0.2s ease',
+                    color: 'white',
+                    fontSize: '12px',
+                    fontWeight: 'bold'
+                  }}>
+                    {isFollowUp && '✓'}
+                  </div>
+                  <span style={{ fontSize: '0.875rem', color: 'var(--text-main)', fontWeight: isFollowUp ? '600' : '400' }}>
+                    Requires Follow-up (Keep Ticket Open)
+                  </span>
+                </div>
               </div>
             </div>
 

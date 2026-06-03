@@ -1,8 +1,10 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Calendar, Users, X, Check, CalendarClock } from 'lucide-react'
 import { scheduleFollowUpVisit } from '@/app/actions/job'
+import DateTimePicker from './DateTimePicker'
 
 export default function RescheduleVisitModal({
   jobId,
@@ -17,12 +19,17 @@ export default function RescheduleVisitModal({
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [mounted, setMounted] = useState(false)
 
   const [visitDate, setVisitDate] = useState('')
   const [selectedIds, setSelectedIds] = useState<string[]>(
     currentAllocations.map((a: any) => a.engineer?.id).filter(Boolean)
   )
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   useEffect(() => {
     setSelectedIds(currentAllocations.map((a: any) => a.engineer?.id).filter(Boolean))
@@ -107,7 +114,7 @@ export default function RescheduleVisitModal({
       </div>
 
       {/* Modal Overlay */}
-      {isOpen && (
+      {isOpen && mounted && createPortal(
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999,
           backgroundColor: 'rgba(0,0,0,0.6)',
@@ -153,12 +160,10 @@ export default function RescheduleVisitModal({
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 'bold', marginBottom: '0.5rem', fontSize: '0.9rem' }}>
                 <Calendar size={16} /> Scheduled Visit Date & Time
               </label>
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 value={visitDate}
-                onChange={e => setVisitDate(e.target.value)}
+                onChange={setVisitDate}
                 disabled={isPending}
-                style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', fontSize: '0.95rem' }}
               />
             </div>
 
@@ -218,7 +223,8 @@ export default function RescheduleVisitModal({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   )

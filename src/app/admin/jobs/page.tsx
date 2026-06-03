@@ -27,11 +27,9 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
 
   // Fetch all resources needed for the form
   const [
-    { data: clients },
     { data: contractors },
     { data: engineers }
   ] = await Promise.all([
-    supabase.from("clients").select("id, name").order("name"),
     supabase.from("contractors").select("id, name").order("name"),
     supabase.from("profiles").select("id, full_name").in("role", ["fe", "intern"]).order("full_name")
   ]);
@@ -41,8 +39,6 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
     .from("jobs")
     .select(`
       *,
-      description,
-      client:clients(name),
       contractor:contractors(name),
       allocations:job_allocations(engineer:profiles(id, full_name))
     `);
@@ -90,7 +86,6 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
         
         <section>
           <AddJobForm 
-            clients={clients || []} 
             contractors={contractors || []} 
             engineers={engineers || []} 
           />
@@ -128,13 +123,16 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
                       </Link>
                     </td>
                     <td style={{ padding: "1rem" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                      <div style={{ fontWeight: 500, color: "var(--text-main)", display: "flex", alignItems: "center", gap: "0.5rem" }}>
                         <Building size={14} color="var(--text-muted)" />
-                        <span>{job.client?.name}</span>
+                        <span>{job.client_name || '—'}</span>
+                        {job.client_map_link && (
+                          <a href={job.client_map_link} target="_blank" rel="noopener noreferrer" title="View on Google Maps" style={{ color: "var(--primary)", display: "flex", alignItems: "center", marginLeft: "0.25rem" }}>
+                            📍
+                          </a>
+                        )}
                       </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                        <span>via {job.contractor?.name}</span>
-                      </div>
+                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.125rem" }}>via {job.contractor?.name}</div>
                     </td>
                     <td style={{ padding: "1rem" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -149,22 +147,46 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
                       </div>
                     </td>
                     <td style={{ padding: "1rem" }}>
-                      <span style={{ 
-                        padding: "0.25rem 0.5rem", 
-                        backgroundColor: job.status === 'scheduled' ? "rgba(245, 158, 11, 0.1)" : job.status === 'finished' ? "rgba(16, 185, 129, 0.1)" : "var(--primary-glow)", 
-                        color: job.status === 'scheduled' ? "var(--warning)" : job.status === 'finished' ? "var(--success)" : "var(--primary)",
-                        borderRadius: "var(--radius-sm)", 
-                        fontSize: "0.75rem",
-                        textTransform: "capitalize"
-                      }}>
-                        {job.status}
-                      </span>
+                      {(() => {
+                        const status = job.status?.toLowerCase();
+                        let bg = "var(--primary-glow)";
+                        let color = "var(--primary)";
+                        if (status === 'completed') {
+                          bg = "rgba(16, 185, 129, 0.1)";
+                          color = "var(--success)";
+                        } else if (status === 'finished') {
+                          bg = "rgba(139, 92, 246, 0.1)";
+                          color = "#6D28D9";
+                        } else if (status === 'ongoing') {
+                          bg = "rgba(120, 53, 15, 0.1)";
+                          color = "#78350F";
+                        } else if (status === 'scheduled') {
+                          bg = "rgba(234, 179, 8, 0.1)";
+                          color = "#A16207";
+                        } else if (status === 'cancelled') {
+                          bg = "rgba(239, 68, 68, 0.1)";
+                          color = "var(--danger)";
+                        }
+                        return (
+                          <span style={{ 
+                            padding: "0.25rem 0.5rem", 
+                            backgroundColor: bg,
+                            color: color,
+                            borderRadius: "var(--radius-sm)", 
+                            fontSize: "0.75rem",
+                            fontWeight: "500",
+                            textTransform: "capitalize"
+                          }}>
+                            {job.status}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td style={{ padding: "1rem", textAlign: "right", display: "flex", justifyContent: "flex-end", gap: "0.5rem", alignItems: "center" }}>
                       {job.status === 'scheduled' && (
                         <EditJobModal 
                           job={job} 
-                          clients={clients || []} 
+                          clients={[]} 
                           contractors={contractors || []} 
                           engineers={engineers || []} 
                         />

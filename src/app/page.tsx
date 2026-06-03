@@ -9,75 +9,58 @@ export default function Home() {
       backgroundColor: "#F7F9FC",
     }}>
       {/* ── Left Brand Panel ── */}
-      <div style={{
-        flex: "0 0 45%",
-        background: "linear-gradient(145deg, #1E3A8A 0%, #2563EB 55%, #3B82F6 100%)",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        padding: "3rem",
-        position: "relative",
-        overflow: "hidden",
-      }}
+      <div
         className="login-brand-panel"
+        style={{
+          flex: "0 0 42%",
+          background: "linear-gradient(160deg, #1E3A8A 0%, #2563EB 60%, #3B82F6 100%)",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          padding: "3rem",
+          position: "relative",
+          overflow: "hidden",
+          gap: "2.5rem",
+        }}
       >
         {/* Decorative circles */}
-        <div style={{
-          position: "absolute", top: "-80px", right: "-80px",
-          width: "300px", height: "300px", borderRadius: "50%",
-          background: "rgba(255,255,255,0.05)",
-          pointerEvents: "none",
-        }} />
-        <div style={{
-          position: "absolute", bottom: "-60px", left: "-60px",
-          width: "250px", height: "250px", borderRadius: "50%",
-          background: "rgba(255,255,255,0.04)",
-          pointerEvents: "none",
-        }} />
-        <div style={{
-          position: "absolute", top: "50%", left: "-40px",
-          width: "180px", height: "180px", borderRadius: "50%",
-          background: "rgba(255,255,255,0.03)",
-          pointerEvents: "none",
-        }} />
+        <div style={{ position: "absolute", top: "-80px", right: "-80px", width: "320px", height: "320px", borderRadius: "50%", background: "rgba(255,255,255,0.05)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", bottom: "-80px", left: "-60px", width: "280px", height: "280px", borderRadius: "50%", background: "rgba(255,255,255,0.04)", pointerEvents: "none" }} />
 
-        {/* Logo */}
+        {/* Logo — no card bg, just the logo itself on the gradient */}
         <div>
-          <div style={{
-            backgroundColor: "rgba(255,255,255,0.12)",
-            backdropFilter: "blur(8px)",
-            borderRadius: "0.875rem",
-            padding: "0.75rem 1.25rem",
-            display: "inline-flex",
-            border: "1px solid rgba(255,255,255,0.2)",
-          }}>
-            <Image src="/logo.png" alt="Rapid Systemz" width={160} height={36} style={{ objectFit: "contain" }} priority />
-          </div>
+          <Image
+            src="/logo.png"
+            alt="Rapid Systemz"
+            width={160}
+            height={38}
+            style={{ objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.9 }}
+            priority
+          />
         </div>
 
-        {/* Headline */}
+        {/* Headline + features */}
         <div>
           <h1 style={{
             color: "white",
-            fontSize: "2.25rem",
+            fontSize: "2rem",
             fontWeight: "800",
             letterSpacing: "-0.03em",
-            lineHeight: "1.15",
+            lineHeight: "1.2",
             marginBottom: "1rem",
           }}>
             Field Service<br />Management ERP
           </h1>
           <p style={{
-            color: "rgba(255,255,255,0.75)",
-            fontSize: "1rem",
-            lineHeight: "1.6",
-            maxWidth: "360px",
-            marginBottom: "2.5rem",
+            color: "rgba(255,255,255,0.72)",
+            fontSize: "0.9375rem",
+            lineHeight: "1.65",
+            maxWidth: "340px",
+            marginBottom: "2rem",
           }}>
-            Manage job allocations, track field engineers in real-time, and generate service reports — all in one platform.
+            Manage job allocations, track field engineers in real-time, and generate service reports — all in one place.
           </p>
 
-          {/* Feature pills */}
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
             {[
               { icon: "⚡", label: "Real-time engineer tracking" },
@@ -95,8 +78,7 @@ export default function Home() {
                   backgroundColor: "rgba(255,255,255,0.12)",
                   borderRadius: "0.5rem",
                   display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: "0.875rem",
-                  flexShrink: 0,
+                  fontSize: "0.875rem", flexShrink: 0,
                 }}>{f.icon}</span>
                 {f.label}
               </div>
@@ -105,7 +87,7 @@ export default function Home() {
         </div>
 
         {/* Footer */}
-        <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.75rem" }}>
+        <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.75rem" }}>
           © 2025 Rapid Systemz. All rights reserved.
         </div>
       </div>
@@ -117,19 +99,16 @@ export default function Home() {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        padding: "3rem 2rem",
+        padding: "2rem",
         backgroundColor: "#F7F9FC",
       }}>
-        <div style={{
-          width: "100%",
-          maxWidth: "400px",
-        }}>
-          {/* Header */}
-          <div style={{ marginBottom: "2.5rem" }}>
-            <h2 style={{ margin: "0 0 0.375rem", fontSize: "1.75rem", fontWeight: "800", letterSpacing: "-0.03em", color: "#111827" }}>
+        <div style={{ width: "100%", maxWidth: "380px" }}>
+          {/* Heading */}
+          <div style={{ marginBottom: "2rem", textAlign: "center" }}>
+            <h2 style={{ margin: "0 0 0.375rem", fontSize: "1.625rem", fontWeight: "800", letterSpacing: "-0.03em", color: "#111827" }}>
               Welcome back
             </h2>
-            <p style={{ margin: 0, fontSize: "0.9375rem", color: "#6B7280" }}>
+            <p style={{ margin: 0, fontSize: "0.9rem", color: "#6B7280" }}>
               Sign in to your workspace
             </p>
           </div>
@@ -139,13 +118,13 @@ export default function Home() {
             backgroundColor: "white",
             border: "1px solid #E5E7EB",
             borderRadius: "1rem",
-            padding: "2rem",
+            padding: "1.75rem",
             boxShadow: "0 4px 24px rgba(0,0,0,0.06)",
           }}>
             <LoginForm />
           </div>
 
-          <p style={{ marginTop: "1.75rem", textAlign: "center", fontSize: "0.8125rem", color: "#9CA3AF" }}>
+          <p style={{ marginTop: "1.5rem", textAlign: "center", fontSize: "0.8125rem", color: "#9CA3AF" }}>
             Contact your Administrator to receive login credentials
           </p>
         </div>

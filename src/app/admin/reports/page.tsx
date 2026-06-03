@@ -77,6 +77,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return Math.max(0, diffMs / (1000 * 60 * 60)); // Return in hours
   };
 
+  // Helper to format hours decimal to "X hrs Y mins" or "X hr Y mins"
+  const formatDuration = (hoursDecimal: number) => {
+    const totalMinutes = Math.round(hoursDecimal * 60);
+    const hrs = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    
+    const hText = hrs > 0 ? `${hrs} hr${hrs > 1 ? 's' : ''}` : '';
+    const mText = mins > 0 ? `${mins} min${mins > 1 ? 's' : ''}` : '';
+    
+    return [hText, mText].filter(Boolean).join(' ') || '0 mins';
+  };
+
   let aggregateTotalHours = 0;
   let aggregateOnsiteHours = 0;
 
@@ -96,6 +108,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       status: jobInfo?.status || 'unknown',
       total_hours: totalHours.toFixed(2),
       onsite_hours: onsiteHours.toFixed(2),
+      total_duration: formatDuration(totalHours),
+      onsite_duration: formatDuration(onsiteHours),
     };
   });
 
@@ -133,7 +147,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Clock size={24} />
           </div>
           <div>
-            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{aggregateTotalHours.toFixed(2)} hrs</div>
+            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{formatDuration(aggregateTotalHours)}</div>
             <div style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Total Logged Time (Travel + Work)</div>
           </div>
         </div>
@@ -143,7 +157,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Building size={24} />
           </div>
           <div>
-            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{aggregateOnsiteHours.toFixed(2)} hrs</div>
+            <div style={{ fontSize: "1.5rem", fontWeight: "bold" }}>{formatDuration(aggregateOnsiteHours)}</div>
             <div style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Total Billable Onsite Time</div>
           </div>
         </div>
@@ -185,22 +199,48 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                         #{row.ticket_number}
                       </Link>
                     </td>
-                    <td style={{ padding: "1rem", fontSize: "0.875rem", textTransform: "capitalize" }}>
-                      <span style={{ 
-                        padding: "0.25rem 0.5rem", borderRadius: "var(--radius-sm)", fontSize: "0.75rem", fontWeight: "bold",
-                        backgroundColor: row.status === 'finished' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)',
-                        color: row.status === 'finished' ? 'var(--success)' : 'var(--warning)'
-                      }}>
-                        {row.status}
-                      </span>
+                    <td style={{ padding: "1rem", fontSize: "0.875rem" }}>
+                      {(() => {
+                        const status = row.status?.toLowerCase();
+                        let bg = "var(--primary-glow)";
+                        let color = "var(--primary)";
+                        if (status === 'completed') {
+                          bg = "rgba(16, 185, 129, 0.1)";
+                          color = "var(--success)";
+                        } else if (status === 'finished') {
+                          bg = "rgba(139, 92, 246, 0.1)";
+                          color = "#6D28D9";
+                        } else if (status === 'ongoing') {
+                          bg = "rgba(120, 53, 15, 0.1)";
+                          color = "#78350F";
+                        } else if (status === 'scheduled') {
+                          bg = "rgba(234, 179, 8, 0.1)";
+                          color = "#A16207";
+                        } else if (status === 'cancelled') {
+                          bg = "rgba(239, 68, 68, 0.1)";
+                          color = "var(--danger)";
+                        }
+                        return (
+                          <span style={{ 
+                            padding: "0.25rem 0.5rem", 
+                            borderRadius: "var(--radius-sm)", 
+                            fontSize: "0.75rem", 
+                            fontWeight: "bold",
+                            backgroundColor: bg,
+                            color: color
+                          }}>
+                            {row.status}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td style={{ padding: "1rem", fontSize: "0.875rem" }}>{row.client_name}</td>
                     <td style={{ padding: "1rem", fontSize: "0.875rem" }}>{row.contractor_name}</td>
                     <td style={{ padding: "1rem", fontSize: "0.875rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
                       <User size={14} color="var(--text-muted)" /> {row.engineer?.full_name}
                     </td>
-                    <td style={{ padding: "1rem", fontSize: "0.875rem", color: "var(--text-muted)" }}>{row.total_hours} hrs</td>
-                    <td style={{ padding: "1rem", fontSize: "0.875rem", fontWeight: "bold", color: "var(--primary)" }}>{row.onsite_hours} hrs</td>
+                    <td style={{ padding: "1rem", fontSize: "0.875rem", color: "var(--text-muted)" }}>{row.total_duration}</td>
+                    <td style={{ padding: "1rem", fontSize: "0.875rem", fontWeight: "bold", color: "var(--primary)" }}>{row.onsite_duration}</td>
                   </tr>
                 ))}
               </tbody>

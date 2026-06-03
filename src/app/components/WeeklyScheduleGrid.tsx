@@ -135,16 +135,17 @@ export default function WeeklyScheduleGrid({
 
   const getJobColor = (status: string) => {
     switch (status?.toLowerCase()) {
-      case 'finished':
       case 'completed':
         return { bg: 'rgba(16, 185, 129, 0.1)', text: 'var(--success)', border: 'rgba(16, 185, 129, 0.3)' };
+      case 'finished':
+        return { bg: 'rgba(139, 92, 246, 0.1)', text: '#6D28D9', border: 'rgba(139, 92, 246, 0.3)' };
       case 'cancelled':
         return { bg: 'rgba(239, 68, 68, 0.1)', text: 'var(--danger)', border: 'rgba(239, 68, 68, 0.3)' };
       case 'ongoing':
-        return { bg: 'rgba(139, 92, 246, 0.1)', text: 'var(--secondary)', border: 'rgba(139, 92, 246, 0.3)' };
+        return { bg: 'rgba(120, 53, 15, 0.1)', text: '#78350F', border: 'rgba(120, 53, 15, 0.3)' };
       case 'scheduled':
       default:
-        return { bg: 'rgba(245, 158, 11, 0.1)', text: 'var(--warning)', border: 'rgba(245, 158, 11, 0.3)' };
+        return { bg: 'rgba(234, 179, 8, 0.1)', text: '#A16207', border: 'rgba(234, 179, 8, 0.3)' };
     }
   };
 
@@ -178,8 +179,32 @@ export default function WeeklyScheduleGrid({
         </button>
       </div>
 
-      <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: '70vh', paddingBottom: '1rem' }}>
-        <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0', minWidth: 'max-content', fontSize: '0.875rem' }}>
+      {/* Status Legends */}
+      <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '1.25rem', padding: '0.6rem 0.85rem', backgroundColor: 'var(--bg-main)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', width: 'fit-content' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.78rem', color: 'var(--text-main)' }}>
+          <span style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: 'rgba(234, 179, 8, 0.1)', border: '1px solid rgba(234, 179, 8, 0.3)', display: 'inline-block' }} />
+          <span>Scheduled</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.78rem', color: 'var(--text-main)' }}>
+          <span style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: 'rgba(120, 53, 15, 0.1)', border: '1px solid rgba(120, 53, 15, 0.3)', display: 'inline-block' }} />
+          <span>Follow-up (Ongoing)</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.78rem', color: 'var(--text-main)' }}>
+          <span style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: 'rgba(139, 92, 246, 0.1)', border: '1px solid rgba(139, 92, 246, 0.3)', display: 'inline-block' }} />
+          <span>Finished (Pending Lock)</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.78rem', color: 'var(--text-main)' }}>
+          <span style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', display: 'inline-block' }} />
+          <span>Completed (Locked)</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.78rem', color: 'var(--text-main)' }}>
+          <span style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', display: 'inline-block' }} />
+          <span>Cancelled</span>
+        </div>
+      </div>
+
+      <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: '480px', paddingBottom: '1rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0', minWidth: 'max-content', fontSize: '0.8125rem' }}>
         
         {/* HEADER ROW */}
         <thead>
@@ -196,8 +221,8 @@ export default function WeeklyScheduleGrid({
                   width: '95px',
                   minWidth: '95px',
                   maxWidth: '95px',
-                  fontSize: '0.75rem',
-                  padding: '0.5rem',
+                  fontSize: '0.6875rem',
+                  padding: '0.375rem 0.5rem',
                   borderTopRightRadius: idx === engineers.length - 1 ? 'var(--radius-md)' : '0'
                 }}
               >
@@ -224,10 +249,9 @@ export default function WeeklyScheduleGrid({
               <React.Fragment key={dateKey}>
                 {/* AM ROW */}
                 <tr style={{ backgroundColor: rowBgColor, transition: 'background-color 0.2s' }}>
-                  <td style={{ ...cellStyle, borderTop: '2px solid var(--border-color)', position: 'sticky', left: 0, backgroundColor: rowBgColor, zIndex: 5, minWidth: '50px', width: '50px', padding: '0.5rem 0.25rem' }}>
-                    <div style={{ fontWeight: '600', color: 'var(--text-main)', fontSize: '0.75rem' }}>{day.dateStr}</div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{day.dateObj.getFullYear()}</div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{day.dayName.substring(0, 3)}</div>
+                  <td style={{ ...cellStyle, borderTop: '2px solid var(--border-color)', position: 'sticky', left: 0, backgroundColor: rowBgColor, zIndex: 5, minWidth: '50px', width: '50px', padding: '0.25rem 0.25rem' }}>
+                    <div style={{ fontWeight: '600', color: 'var(--text-main)', fontSize: '0.72rem', lineHeight: 1.2 }}>{day.dateStr}</div>
+                    <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', lineHeight: 1.2 }}>{day.dayName.substring(0, 3)}</div>
                   </td>
                   <td style={{ ...cellStyle, borderTop: '2px solid var(--border-color)', fontWeight: 'bold', color: 'var(--primary)', position: 'sticky', left: '50px', backgroundColor: rowBgColor, zIndex: 5, fontSize: '0.75rem', width: '30px' }}>AM</td>
                   
@@ -284,10 +308,9 @@ export default function WeeklyScheduleGrid({
 
                 {/* PM ROW */}
                 <tr style={{ backgroundColor: pmBgColor, transition: 'background-color 0.2s' }}>
-                  <td style={{ ...cellStyle, borderTop: '2px dotted var(--border-color)', position: 'sticky', left: 0, backgroundColor: pmBgColor, zIndex: 5, minWidth: '50px', width: '50px', padding: '0.5rem 0.25rem' }}>
-                    <div style={{ color: 'transparent', fontSize: '0.75rem' }}>{day.dateStr}</div>
-                    <div style={{ color: 'transparent', fontSize: '0.65rem' }}>{day.dateObj.getFullYear()}</div>
-                    <div style={{ fontSize: '0.65rem', color: 'transparent' }}>{day.dayName.substring(0, 3)}</div>
+                  <td style={{ ...cellStyle, borderTop: '2px dotted var(--border-color)', position: 'sticky', left: 0, backgroundColor: pmBgColor, zIndex: 5, minWidth: '50px', width: '50px', padding: '0.25rem 0.25rem' }}>
+                    <div style={{ color: 'transparent', fontSize: '0.72rem', lineHeight: 1.2 }}>{day.dateStr}</div>
+                    <div style={{ fontSize: '0.6rem', color: 'transparent', lineHeight: 1.2 }}>{day.dayName.substring(0, 3)}</div>
                   </td>
                   <td style={{ ...cellStyle, borderTop: '2px dotted var(--border-color)', fontWeight: 'bold', color: 'var(--secondary)', position: 'sticky', left: '50px', backgroundColor: pmBgColor, zIndex: 5, fontSize: '0.75rem', width: '30px' }}>PM</td>
                   
@@ -351,7 +374,6 @@ export default function WeeklyScheduleGrid({
 
       {selectedSlot && (
         <QuickAddJobModal 
-          clients={clients} 
           contractors={contractors} 
           engineers={engineers} 
           defaultTime={selectedSlot.dateStr} 
@@ -359,6 +381,7 @@ export default function WeeklyScheduleGrid({
           onClose={() => setSelectedSlot(null)} 
         />
       )}
+
     </>
   );
 }
@@ -367,7 +390,7 @@ export default function WeeklyScheduleGrid({
 const headerStyle: React.CSSProperties = {
   border: '1px solid var(--border-color)',
   borderBottom: 'none',
-  padding: '1rem 0.5rem',
+  padding: '0.5rem 0.5rem',
   textAlign: 'center',
   fontWeight: '600',
   position: 'sticky',
@@ -381,8 +404,8 @@ const headerStyle: React.CSSProperties = {
 const cellStyle: React.CSSProperties = {
   borderLeft: '1px solid var(--border-color)',
   borderRight: '1px solid var(--border-color)',
-  padding: '0.5rem',
-  height: '50px',
+  padding: '0.25rem',
+  height: '34px',
   verticalAlign: 'middle',
 };
 
