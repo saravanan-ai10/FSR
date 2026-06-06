@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Ban, X, AlertTriangle } from 'lucide-react'
 import { cancelTicket } from '@/app/actions/job'
 
 export default function CancelTicketButton({ jobId }: { jobId: string }) {
+  const router = useRouter()
   const [isConfirming, setIsConfirming] = useState(false)
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -17,6 +19,9 @@ export default function CancelTicketButton({ jobId }: { jobId: string }) {
     if (result?.error) {
       setError(result.error)
       setIsConfirming(false)
+    } else {
+      setIsConfirming(false)
+      router.refresh()
     }
   }
 

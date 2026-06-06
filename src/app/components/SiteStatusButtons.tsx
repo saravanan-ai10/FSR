@@ -18,6 +18,14 @@ export default function SiteStatusButtons({
   const isOnsite = status === 'onsite'
 
   const handleStatusChange = async (newStatus: 'onsite' | 'free') => {
+    const message = newStatus === 'onsite'
+      ? "Are you sure you have reached the site? This will capture your arrival time."
+      : "Are you sure you are leaving the site? This will capture your departure time."
+
+    if (!window.confirm(message)) {
+      return
+    }
+
     setIsPending(true)
     setError(null)
     const result = await updateEngineerSiteStatus(jobId, newStatus)
@@ -26,6 +34,15 @@ export default function SiteStatusButtons({
       setError(result.error)
     } else {
       setStatus(newStatus)
+      if (newStatus === 'onsite') {
+        window.dispatchEvent(new CustomEvent('engineer-reached-site', {
+          detail: { timestamp: new Date().toISOString() }
+        }))
+      } else if (newStatus === 'free') {
+        window.dispatchEvent(new CustomEvent('engineer-left-site', {
+          detail: { timestamp: new Date().toISOString() }
+        }))
+      }
     }
   }
 

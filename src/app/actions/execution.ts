@@ -15,11 +15,11 @@ async function verifyEngineer() {
     .eq('id', user.id)
     .single()
 
-  if (!profile || (profile.role !== 'fe' && profile.role !== 'intern')) {
+  if (!profile || !['fe', 'intern', 'admin', 'owner'].includes(profile.role)) {
     throw new Error("Forbidden: Insufficient privileges")
   }
   const adminSupabase = createAdminClient()
-  return { supabase, adminSupabase, user }
+  return { supabase, adminSupabase, user, role: profile.role }
 }
 
 function roundToNearest15(dateString: string): string {
@@ -36,19 +36,22 @@ function roundToNearest15(dateString: string): string {
 
 export async function updateJobLog(formData: FormData) {
   try {
-    const { supabase, adminSupabase, user } = await verifyEngineer()
+    const { supabase, adminSupabase, user, role } = await verifyEngineer()
+    const isAdmin = role === 'admin' || role === 'owner'
 
     const jobId = formData.get('jobId') as string
     
-    // Check if engineer is allocated to this job
-    const { data: allocation } = await supabase
-      .from('job_allocations')
-      .select('id')
-      .eq('job_id', jobId)
-      .eq('engineer_id', user.id)
-      .single()
+    if (!isAdmin) {
+      // Check if engineer is allocated to this job
+      const { data: allocation } = await supabase
+        .from('job_allocations')
+        .select('id')
+        .eq('job_id', jobId)
+        .eq('engineer_id', user.id)
+        .single()
 
-    if (!allocation) throw new Error("Forbidden: Not allocated to this job")
+      if (!allocation) throw new Error("Forbidden: Not allocated to this job")
+    }
     
     // Verify job is not locked
     const { data: job } = await supabase
@@ -105,12 +108,16 @@ export async function updateJobLog(formData: FormData) {
     }
     let finalLogId = logId
     if (logId) {
-      const { error: updateError } = await adminSupabase
+      let query = adminSupabase
         .from('job_logs')
         .update(logData)
         .eq('id', logId)
-        .eq('engineer_id', user.id) // Ensure they only update their own log
+
+      if (!isAdmin) {
+        query = query.eq('engineer_id', user.id) // Ensure engineers only update their own logs
+      }
       
+      const { error: updateError } = await query
       if (updateError) throw updateError
     } else {
       const { data: newLog, error: insertError } = await adminSupabase
@@ -171,17 +178,20 @@ export async function saveCustomerSignoff(
   remarks: string
 ) {
   try {
-    const { supabase, adminSupabase, user } = await verifyEngineer()
+    const { supabase, adminSupabase, user, role } = await verifyEngineer()
+    const isAdmin = role === 'admin' || role === 'owner'
     
-    // Check if engineer is allocated to this job
-    const { data: allocation } = await supabase
-      .from('job_allocations')
-      .select('id')
-      .eq('job_id', jobId)
-      .eq('engineer_id', user.id)
-      .single()
+    if (!isAdmin) {
+      // Check if engineer is allocated to this job
+      const { data: allocation } = await supabase
+        .from('job_allocations')
+        .select('id')
+        .eq('job_id', jobId)
+        .eq('engineer_id', user.id)
+        .single()
 
-    if (!allocation) throw new Error("Forbidden: Not allocated to this job")
+      if (!allocation) throw new Error("Forbidden: Not allocated to this job")
+    }
     
     // Verify job is not locked
     const { data: job } = await supabase
@@ -218,9 +228,10 @@ export async function saveCustomerSignoff(
 
 export async function updateEngineerSiteStatus(jobId: string, status: 'onsite' | 'free') {
   try {
-    const { supabase, adminSupabase, user } = await verifyEngineer()
+    const { supabase, adminSupabase, user, role } = await verifyEngineer()
+    const isAdmin = role === 'admin' || role === 'owner'
 
-    if (status === 'onsite') {
+    if (status === 'onsite' && !isAdmin) {
       const { data: allocation } = await supabase
         .from('job_allocations')
         .select('id')
@@ -239,6 +250,72 @@ export async function updateEngineerSiteStatus(jobId: string, status: 'onsite' |
         status_updated_at: new Date().toISOString()
       })
       .eq('id', user.id)
+
+    // Capture rounded arrival/departure times in job logs
+    const nowStr = new Date().toISOString()
+    const roundedNow = roundToNearest15(nowStr)
+
+    // Check if there is an existing log for this job and engineer
+    const { data: latestLogs } = await adminSupabase
+      .from('job_logs')
+      .select('*')
+      .eq('job_id', jobId)
+      .eq('engineer_id', user.id)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+
+    if (status === 'onsite') {
+      if (latestLogs && latestLogs.length > 0) {
+        const latestLog = latestLogs[0]
+        const isCompleted = latestLog.onsite_depart || latestLog.end_reached_home
+        
+        if (isCompleted) {
+          // Create a new log for the new visit
+          await adminSupabase
+            .from('job_logs')
+            .insert({
+              job_id: jobId,
+              engineer_id: user.id,
+              onsite_arrival: roundedNow,
+              updated_at: nowStr
+            })
+        } else {
+          // Update the current log's onsite_arrival if it is not set (or always set it)
+          await adminSupabase
+            .from('job_logs')
+            .update({
+              onsite_arrival: roundedNow,
+              updated_at: nowStr
+            })
+            .eq('id', latestLog.id)
+        }
+      } else {
+        // Insert new log
+        await adminSupabase
+          .from('job_logs')
+          .insert({
+            job_id: jobId,
+            engineer_id: user.id,
+            onsite_arrival: roundedNow,
+            updated_at: nowStr
+          })
+      }
+    } else if (status === 'free') {
+      if (latestLogs && latestLogs.length > 0) {
+        const latestLog = latestLogs[0]
+        const isCompleted = latestLog.end_reached_home
+        
+        if (!isCompleted) {
+          await adminSupabase
+            .from('job_logs')
+            .update({
+              onsite_depart: roundedNow,
+              updated_at: nowStr
+            })
+            .eq('id', latestLog.id)
+        }
+      }
+    }
 
     revalidatePath('/admin/engineers')
     revalidatePath(`/engineer/jobs/${jobId}`)

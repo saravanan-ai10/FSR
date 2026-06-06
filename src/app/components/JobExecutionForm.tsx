@@ -5,8 +5,13 @@ import { updateJobLog, saveCustomerSignoff } from '@/app/actions/execution'
 import { Plus, Trash2, PenTool, Star, CheckCircle2 } from 'lucide-react'
 import DateTimePicker from './DateTimePicker'
 
-export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] }) {
+export default function JobExecutionForm({ job, logs, userRole }: { job: any, logs: any[], userRole?: string }) {
   const [currentLog, setCurrentLog] = useState<any>(logs?.[0] || null)
+  const [isEditing, setIsEditing] = useState<boolean>(!logs?.[0]?.id)
+  const [formKey, setFormKey] = useState<number>(0)
+  const [prevLogs, setPrevLogs] = useState<any[]>(logs)
+  
+  const canEditArrivalDepart = userRole === 'admin' || userRole === 'owner'
   
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -40,16 +45,75 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
   }, [job.status, isFollowUp])
 
-  useEffect(() => {
-    if (justSavedLogId && logs) {
-       const updatedLog = logs.find((l: any) => l.id === justSavedLogId)
-       if (updatedLog) {
-          setCurrentLog(updatedLog)
-          setParts(updatedLog.parts_used || [])
-       }
-       setJustSavedLogId(null)
+  // Synchronously adjust currentLog state when logs prop changes (e.g. after database updates / page revalidations)
+  if (logs !== prevLogs) {
+    setPrevLogs(logs)
+    if (!logs || logs.length === 0) {
+      setCurrentLog(null)
+      setParts([])
+    } else if (justSavedLogId) {
+      const updatedLog = logs.find((l: any) => l.id === justSavedLogId)
+      if (updatedLog) {
+        setCurrentLog(updatedLog)
+        setParts(updatedLog.parts_used || [])
+        setJustSavedLogId(null)
+      }
+    } else if (!currentLog?.id) {
+      // If we are editing an unsaved draft, only bind to logs[0] if the draft has
+      // captured presence timestamps (which means a database log was created by status buttons)
+      const hasPresenceCaptured = currentLog?.onsite_arrival || currentLog?.onsite_depart
+      if (hasPresenceCaptured && logs[0]) {
+        setCurrentLog(logs[0])
+        setParts(logs[0].parts_used || [])
+      }
+    } else {
+      // Sync the active log with updated database records
+      const updated = logs.find((l: any) => l.id === currentLog.id)
+      if (updated) {
+        setCurrentLog(updated)
+        // Keep parts in sync unless the user is actively editing them
+        if (!isEditing) {
+          setParts(updated.parts_used || [])
+        }
+      }
     }
-  }, [logs, justSavedLogId])
+  }
+
+
+  useEffect(() => {
+    const handleReachedSite = (e: Event) => {
+      const customEvent = e as CustomEvent<{ timestamp: string }>
+      const time = customEvent.detail.timestamp
+      setCurrentLog((prev: any) => ({
+        ...(prev || {}),
+        onsite_arrival: time
+      }))
+    }
+
+    const handleLeftSite = (e: Event) => {
+      const customEvent = e as CustomEvent<{ timestamp: string }>
+      const time = customEvent.detail.timestamp
+      setCurrentLog((prev: any) => ({
+        ...(prev || {}),
+        onsite_depart: time
+      }))
+    }
+
+    window.addEventListener('engineer-reached-site', handleReachedSite)
+    window.addEventListener('engineer-left-site', handleLeftSite)
+    return () => {
+      window.removeEventListener('engineer-reached-site', handleReachedSite)
+      window.removeEventListener('engineer-left-site', handleLeftSite)
+    }
+  }, [])
+
+  const handleCancel = () => {
+    setIsEditing(false)
+    setParts(currentLog?.parts_used || [])
+    setFormKey(prev => prev + 1)
+    setError(null)
+    setSuccess(null)
+  }
 
   const getPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current
@@ -154,6 +218,13 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
   // Convert UTC timestamp strings to local datetime-local format and round to nearest 15 mins
   const toLocalISO = (dateStr: string) => {
     if (!dateStr) return ''
+    
+    // Check if it's already a local ISO string (has T, no timezone offset/Z indicator)
+    const hasTimezone = dateStr.endsWith('Z') || dateStr.includes('+') || (dateStr.lastIndexOf('-') > 10)
+    if (dateStr.includes('T') && !hasTimezone) {
+      return dateStr.slice(0, 16)
+    }
+
     try {
       const d = new Date(dateStr)
       if (isNaN(d.getTime())) return ''
@@ -202,6 +273,7 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
     } else if (result?.success) {
       setSuccess("Job updated and saved successfully!")
       if (result.logId) setJustSavedLogId(result.logId)
+      setIsEditing(false)
     }
     
     setIsPending(false)
@@ -219,10 +291,12 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                 if (e.target.value === 'new') {
                   setCurrentLog(null)
                   setParts([])
+                  setIsEditing(true)
                 } else {
                   const selected = logs.find(l => l.id === e.target.value)
                   setCurrentLog(selected)
                   setParts(selected?.parts_used || [])
+                  setIsEditing(false)
                 }
                 setSuccess(null)
                 setError(null)
@@ -241,6 +315,7 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                 onClick={() => {
                   setCurrentLog(null)
                   setParts([])
+                  setIsEditing(true)
                 }}
                 className="btn btn-primary btn-sm"
                 style={{ padding: "0.25rem 0.75rem", fontSize: "0.875rem" }}
@@ -252,7 +327,7 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
         )}
       </div>
 
-      <form key={currentLog?.id || 'new'} action={handleSubmit} style={{ padding: "2rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+      <form key={`${currentLog?.id || 'new'}-${formKey}`} action={handleSubmit} style={{ padding: "2rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
         
         {error && <div style={{ color: "var(--danger)", padding: "1rem", backgroundColor: "var(--danger-bg)", borderRadius: "var(--radius-md)" }}>{error}</div>}
         {success && <div style={{ color: "var(--success)", padding: "1rem", backgroundColor: "rgba(16, 185, 129, 0.1)", borderRadius: "var(--radius-md)" }}>{success}</div>}
@@ -267,45 +342,45 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
         {/* Timings */}
         <div>
           <label>Start Time (From Home)</label>
-          <DateTimePicker name="startHome" defaultValue={toLocalISO(currentLog?.start_from_home)} disabled={isPending} />
+          <DateTimePicker name="startHome" defaultValue={toLocalISO(currentLog?.start_from_home)} disabled={isPending || !isEditing} />
         </div>
 
         <div>
           <label>Onsite Arrival Time</label>
-          <DateTimePicker name="onsiteArrival" defaultValue={toLocalISO(currentLog?.onsite_arrival)} disabled={isPending} />
+          <DateTimePicker name="onsiteArrival" defaultValue={toLocalISO(currentLog?.onsite_arrival)} disabled={isPending || !isEditing || !canEditArrivalDepart} />
         </div>
 
         <div>
           <label>Activity Start Time</label>
-          <DateTimePicker name="activityStart" defaultValue={toLocalISO(currentLog?.activity_start)} disabled={isPending} />
+          <DateTimePicker name="activityStart" defaultValue={toLocalISO(currentLog?.activity_start)} disabled={isPending || !isEditing} />
         </div>
 
         <div>
           <label>Activity End Time</label>
-          <DateTimePicker name="activityEnd" defaultValue={toLocalISO(currentLog?.activity_end)} disabled={isPending} />
+          <DateTimePicker name="activityEnd" defaultValue={toLocalISO(currentLog?.activity_end)} disabled={isPending || !isEditing} />
         </div>
 
         <div>
           <label>Onsite Depart Time</label>
-          <DateTimePicker name="onsiteDepart" defaultValue={toLocalISO(currentLog?.onsite_depart)} disabled={isPending} />
+          <DateTimePicker name="onsiteDepart" defaultValue={toLocalISO(currentLog?.onsite_depart)} disabled={isPending || !isEditing || !canEditArrivalDepart} />
         </div>
 
         <div>
           <label>End Time (Reached Home)</label>
-          <DateTimePicker name="endHome" defaultValue={toLocalISO(currentLog?.end_reached_home)} disabled={isPending} />
+          <DateTimePicker name="endHome" defaultValue={toLocalISO(currentLog?.end_reached_home)} disabled={isPending || !isEditing} />
         </div>
 
         {/* Parts */}
         <div style={{ gridColumn: "1 / -1" }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>
             <h3 style={{ margin: 0 }}>Parts Replaced / Installed</h3>
-            <button type="button" onClick={addPart} disabled={isPending} className="btn btn-outline btn-sm" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+            <button type="button" onClick={addPart} disabled={isPending || !isEditing} className="btn btn-outline btn-sm" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
               <Plus size={14} /> Add Part
             </button>
           </div>
           
           {parts.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic', marginBottom: '1rem' }}>No parts recorded for this job. Click "Add Part" to record an installation or replacement.</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic', marginBottom: '1rem' }}>No parts recorded for this job. Click &quot;Add Part&quot; to record an installation or replacement.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1rem' }}>
               {parts.map((part, index) => (
@@ -316,7 +391,7 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                       type="text" 
                       value={part.part_name || ''} 
                       onChange={(e) => updatePart(index, 'part_name', e.target.value)} 
-                      disabled={isPending} 
+                      disabled={isPending || !isEditing} 
                       placeholder="e.g. Hard Drive" 
                       required
                     />
@@ -327,7 +402,7 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                       type="text" 
                       value={part.installed_serial} 
                       onChange={(e) => updatePart(index, 'installed_serial', e.target.value.toUpperCase())} 
-                      disabled={isPending} 
+                      disabled={isPending || !isEditing} 
                       placeholder="e.g. NEW-9JCCBZ1" 
                       required
                     />
@@ -338,15 +413,24 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                       type="text" 
                       value={part.removed_serial} 
                       onChange={(e) => updatePart(index, 'removed_serial', e.target.value.toUpperCase())} 
-                      disabled={isPending} 
+                      disabled={isPending || !isEditing} 
                       placeholder="Leave blank if fresh install" 
                     />
                   </div>
                   <button 
                     type="button" 
                     onClick={() => removePart(index)} 
-                    disabled={isPending}
-                    style={{ color: 'var(--danger)', padding: '0.5rem', backgroundColor: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                    disabled={isPending || !isEditing}
+                    style={{ 
+                      color: 'var(--danger)', 
+                      padding: '0.5rem', 
+                      backgroundColor: 'transparent', 
+                      border: 'none', 
+                      cursor: (isPending || !isEditing) ? 'not-allowed' : 'pointer', 
+                      display: 'flex', 
+                      alignItems: 'center',
+                      opacity: (isPending || !isEditing) ? 0.5 : 1
+                    }}
                     title="Remove Part"
                   >
                     <Trash2 size={20} />
@@ -362,7 +446,7 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
           <textarea 
             name="summary" 
             defaultValue={currentLog?.summary} 
-            disabled={isPending} 
+            disabled={isPending || !isEditing} 
             placeholder="Describe the activity performed..."
             style={{ minHeight: "150px" }}
           ></textarea>
@@ -375,11 +459,11 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
           <div style={{ display: "grid", gap: "1.5rem" }}>
             
             <div style={{ padding: '1rem', backgroundColor: 'white', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
-              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.75rem', color: 'var(--text-main)' }}>Ticket Status (After today's visit):</label>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.75rem', color: 'var(--text-main)' }}>Ticket Status (After today&apos;s visit):</label>
               <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap' }}>
                 <div 
-                  onClick={() => setIsFollowUp(false)} 
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => { if (isEditing) setIsFollowUp(false); }} 
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: isEditing ? 'pointer' : 'default', userSelect: 'none', opacity: isEditing ? 1 : 0.8 }}
                 >
                   <div style={{
                     width: '18px',
@@ -403,8 +487,8 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                 </div>
 
                 <div 
-                  onClick={() => setIsFollowUp(true)} 
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => { if (isEditing) setIsFollowUp(true); }} 
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: isEditing ? 'pointer' : 'default', userSelect: 'none', opacity: isEditing ? 1 : 0.8 }}
                 >
                   <div style={{
                     width: '18px',
@@ -431,7 +515,7 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
 
               {isFollowUp ? (
                 <div style={{ color: 'var(--text-muted)', fontStyle: 'italic', padding: '1rem', backgroundColor: 'white', borderRadius: 'var(--radius-md)' }}>
-                  Signature and rating are not required for Follow up / Pending jobs. You can still save details and generate today's Service Report.
+                  Signature and rating are not required for Follow up / Pending jobs. You can still save details and generate today&apos;s Service Report.
                 </div>
               ) : (
                 <>
@@ -440,14 +524,16 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                     {job.customer_signature && !hasNewSignature ? (
                       <div style={{ position: 'relative', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '1rem', backgroundColor: 'white', textAlign: 'center' }}>
                         <img src={job.customer_signature} alt="Customer Signature" style={{ maxHeight: '120px' }} />
-                        <button 
-                          type="button"
-                          onClick={() => setHasNewSignature(true)}
-                          className="btn btn-outline btn-sm"
-                          style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
-                        >
-                          Resign
-                        </button>
+                        {isEditing && (
+                          <button 
+                            type="button"
+                            onClick={() => setHasNewSignature(true)}
+                            className="btn btn-outline btn-sm"
+                            style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
+                          >
+                            Resign
+                          </button>
+                        )}
                         <div style={{ color: 'var(--success)', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
                           <CheckCircle2 size={16} /> Signed on {new Date(job.customer_signed_at).toLocaleDateString()}
                         </div>
@@ -464,25 +550,27 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                           ref={canvasRef}
                           width={1200}
                           height={400}
-                          style={{ width: '100%', height: '200px', cursor: 'pointer', touchAction: 'none' }}
-                          onPointerDown={startDrawing}
-                          onPointerMove={draw}
-                          onPointerUp={stopDrawing}
-                          onPointerCancel={stopDrawing}
-                          onPointerLeave={stopDrawing}
+                          style={{ width: '100%', height: '200px', cursor: isEditing ? 'pointer' : 'not-allowed', touchAction: 'none' }}
+                          onPointerDown={isEditing ? startDrawing : undefined}
+                          onPointerMove={isEditing ? draw : undefined}
+                          onPointerUp={isEditing ? stopDrawing : undefined}
+                          onPointerCancel={isEditing ? stopDrawing : undefined}
+                          onPointerLeave={isEditing ? stopDrawing : undefined}
                         />
-                        <button 
-                          type="button"
-                          onClick={clearCanvas}
-                          style={{ 
-                            position: 'absolute', top: '10px', right: '10px', 
-                            background: 'white', border: '1px solid #ccc', borderRadius: '4px',
-                            padding: '4px 8px', fontSize: '12px', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', gap: '4px'
-                          }}
-                        >
-                          <PenTool size={14} /> Clear
-                        </button>
+                        {isEditing && (
+                          <button 
+                            type="button"
+                            onClick={clearCanvas}
+                            style={{ 
+                              position: 'absolute', top: '10px', right: '10px', 
+                              background: 'white', border: '1px solid #ccc', borderRadius: '4px',
+                              padding: '4px 8px', fontSize: '12px', cursor: 'pointer',
+                              display: 'flex', alignItems: 'center', gap: '4px'
+                            }}
+                          >
+                            <PenTool size={14} /> Clear
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -493,9 +581,9 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                         <button
                           key={star}
                           type="button"
-                          onClick={() => setRating(star)}
+                          onClick={() => { if (isEditing) setRating(star); }}
                           style={{ 
-                            background: 'none', border: 'none', cursor: 'pointer', padding: '0.25rem',
+                            background: 'none', border: 'none', cursor: isEditing ? 'pointer' : 'default', padding: '0.25rem',
                             color: star <= rating ? '#f59e0b' : '#d1d5db'
                           }}
                         >
@@ -511,7 +599,8 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
                 <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Remarks (Optional)</label>
                 <textarea
                   value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
+                  onChange={(e) => { if (isEditing) setRemarks(e.target.value); }}
+                  disabled={isPending || !isEditing}
                   placeholder="Any feedback on the service provided?"
                   style={{ width: '100%', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', minHeight: '80px' }}
                 />
@@ -520,9 +609,36 @@ export default function JobExecutionForm({ job, logs }: { job: any, logs: any[] 
         </div>
       </div>
 
-      <button type="submit" className="btn btn-primary" disabled={isPending} style={{ marginTop: "1rem" }}>
-        {isPending ? 'Saving...' : 'Save Details'}
-      </button>
+      <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+        {!isEditing ? (
+          <button 
+            type="button" 
+            onClick={() => setIsEditing(true)} 
+            className="btn btn-primary" 
+            disabled={isPending}
+            style={{ width: '100%' }}
+          >
+            Edit Details
+          </button>
+        ) : (
+          <>
+            <button type="submit" className="btn btn-primary" disabled={isPending} style={{ flex: 2 }}>
+              {isPending ? 'Saving...' : 'Save Details'}
+            </button>
+            {currentLog?.id && (
+              <button 
+                type="button" 
+                onClick={handleCancel} 
+                className="btn btn-outline" 
+                disabled={isPending}
+                style={{ flex: 1 }}
+              >
+                Cancel
+              </button>
+            )}
+          </>
+        )}
+      </div>
       </form>
     </div>
   )

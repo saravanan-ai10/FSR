@@ -18,8 +18,8 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
     .eq("id", user.id)
     .single();
 
-  if (!profile || (profile.role !== "fe" && profile.role !== "intern")) {
-    redirect("/admin");
+  if (!profile || (profile.role !== "fe" && profile.role !== "intern" && profile.role !== "admin" && profile.role !== "owner")) {
+    redirect("/");
   }
 
   // Await params in Next.js 15+
@@ -65,7 +65,9 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
       .maybeSingle()
   ]);
 
-  if (!allocation && !hasLog) {
+  const isAdmin = profile.role === "admin" || profile.role === "owner";
+
+  if (!isAdmin && !allocation && !hasLog) {
     return (
       <div className="container" style={{ paddingTop: "2rem", textAlign: "center" }}>
         <h1>Unauthorized</h1>
@@ -75,13 +77,17 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
     );
   }
 
-  // Fetch the engineer's specific logs for this job
-  const { data: engineerLogs } = await supabase
+  // Fetch the engineer's specific logs for this job (or all logs if admin/owner)
+  let engineerLogsQuery = supabase
     .from("job_logs")
     .select("*")
-    .eq("job_id", job.id)
-    .eq("engineer_id", user.id)
-    .order("updated_at", { ascending: false });
+    .eq("job_id", job.id);
+    
+  if (!isAdmin) {
+    engineerLogsQuery = engineerLogsQuery.eq("engineer_id", user.id);
+  }
+
+  const { data: engineerLogs } = await engineerLogsQuery.order("updated_at", { ascending: false });
 
   // Fetch all logs for this job (for the report generator)
   const { data: allLogs } = await supabase
@@ -192,7 +198,7 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
               </p>
             </div>
           ) : (
-            <JobExecutionForm job={job} logs={engineerLogs || []} />
+            <JobExecutionForm job={job} logs={engineerLogs || []} userRole={profile.role} />
           )}
         </div>
 
