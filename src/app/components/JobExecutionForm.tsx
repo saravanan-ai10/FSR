@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { updateJobLog, saveCustomerSignoff } from '@/app/actions/execution'
-import { Plus, Trash2, PenTool, Star, CheckCircle2 } from 'lucide-react'
+import { Plus, Trash2, PenTool, Star, CheckCircle2, Clock, Home, Play, Square, LogOut } from 'lucide-react'
 import DateTimePicker from './DateTimePicker'
 
 export default function JobExecutionForm({ job, logs, userRole }: { job: any, logs: any[], userRole?: string }) {
@@ -241,6 +241,43 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     }
   }
 
+  // Capture the current time rounded to the nearest 15 minutes
+  const captureRoundedNow = () => {
+    const now = new Date()
+    const mins = now.getMinutes()
+    const rounded = Math.round(mins / 15) * 15
+    now.setMinutes(rounded)
+    now.setSeconds(0)
+    now.setMilliseconds(0)
+    // Return as local ISO string (no timezone shift)
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    const hour = String(now.getHours()).padStart(2, '0')
+    const minute = String(now.getMinutes()).padStart(2, '0')
+    return `${year}-${month}-${day}T${hour}:${minute}`
+  }
+
+  // Capture a time field with confirmation
+  const captureTimeField = (field: string, label: string) => {
+    if (!window.confirm(`Capture current time for "${label}"? This will be rounded to the nearest 15 minutes.`)) return
+    const time = captureRoundedNow()
+    setCurrentLog((prev: any) => ({
+      ...(prev || {}),
+      [field]: time
+    }))
+  }
+
+  // Time tracking steps configuration
+  const timeSteps = [
+    { key: 'start_from_home', formName: 'startHome', label: 'Start from Home', icon: Home, color: '#6366f1', selfCapture: true },
+    { key: 'onsite_arrival', formName: 'onsiteArrival', label: 'Onsite Arrival', icon: Clock, color: '#10b981', selfCapture: false, hint: 'Via "Reached Site" button' },
+    { key: 'activity_start', formName: 'activityStart', label: 'Activity Start', icon: Play, color: '#f59e0b', selfCapture: true },
+    { key: 'activity_end', formName: 'activityEnd', label: 'Activity End', icon: Square, color: '#ef4444', selfCapture: true },
+    { key: 'onsite_depart', formName: 'onsiteDepart', label: 'Site Departure', icon: LogOut, color: '#ec4899', selfCapture: false, hint: 'Via "Leaving Site" button' },
+    { key: 'end_reached_home', formName: 'endHome', label: 'Reached Home', icon: Home, color: '#8b5cf6', selfCapture: true },
+  ]
+
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
     setError(null)
@@ -337,77 +374,102 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
         <input type="hidden" name="partsUsed" value={JSON.stringify(parts)} />
         <input type="hidden" name="status" value={isFollowUp ? 'ongoing' : 'finished'} />
 
-        {/* Onsite Arrival & Departure - Separate Read-Only Rows (captured by buttons only) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '0.5rem' }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-color)',
-            backgroundColor: currentLog?.onsite_arrival ? 'rgba(16,185,129,0.06)' : 'var(--bg-main)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Onsite Arrival</span>
-            </div>
-            {canEditArrivalDepart && isEditing ? (
-              <DateTimePicker name="onsiteArrival" defaultValue={toLocalISO(currentLog?.onsite_arrival)} disabled={isPending} />
-            ) : (
-              <>
-                <input type="hidden" name="onsiteArrival" value={toLocalISO(currentLog?.onsite_arrival)} />
-                <span style={{ fontWeight: 'bold', fontSize: '0.95rem', color: currentLog?.onsite_arrival ? 'var(--success)' : 'var(--text-muted)' }}>
-                  {currentLog?.onsite_arrival
-                    ? new Date(currentLog.onsite_arrival).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-                    : '—  Not captured yet'}
-                </span>
-              </>
-            )}
+        {/* Time Tracking — Sequential Button-Captured Rows */}
+        <div style={{
+          border: '1px solid var(--border-color)',
+          borderRadius: 'var(--radius-md)',
+          overflow: 'hidden',
+          backgroundColor: 'var(--bg-main)',
+        }}>
+          <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Clock size={16} color="var(--primary)" />
+            <span style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Time Tracking</span>
           </div>
 
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-color)',
-            backgroundColor: currentLog?.onsite_depart ? 'rgba(239,68,68,0.04)' : 'var(--bg-main)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Onsite Departure</span>
-            </div>
-            {canEditArrivalDepart && isEditing ? (
-              <DateTimePicker name="onsiteDepart" defaultValue={toLocalISO(currentLog?.onsite_depart)} disabled={isPending} />
-            ) : (
-              <>
-                <input type="hidden" name="onsiteDepart" value={toLocalISO(currentLog?.onsite_depart)} />
-                <span style={{ fontWeight: 'bold', fontSize: '0.95rem', color: currentLog?.onsite_depart ? 'var(--danger)' : 'var(--text-muted)' }}>
-                  {currentLog?.onsite_depart
-                    ? new Date(currentLog.onsite_depart).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-                    : '—  Not captured yet'}
-                </span>
-              </>
-            )}
-          </div>
+          {timeSteps.map((step, idx) => {
+            const value = currentLog?.[step.key] || ''
+            const prevStep = idx > 0 ? timeSteps[idx - 1] : null
+            const prevValue = prevStep ? (currentLog?.[prevStep.key] || '') : 'ok'
+            const canCapture = !!prevValue && !value && step.selfCapture
+            const StepIcon = step.icon
+
+            return (
+              <div key={step.key} style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '0.75rem 1rem',
+                borderBottom: idx < timeSteps.length - 1 ? '1px solid var(--border-color)' : 'none',
+                backgroundColor: value ? `${step.color}08` : 'transparent',
+                gap: '0.75rem',
+              }}>
+                {/* Left: Step number + icon + label */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: '1 1 auto' }}>
+                  <div style={{
+                    width: '26px', height: '26px', borderRadius: '50%', flexShrink: 0,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: value ? step.color : 'var(--border-color)',
+                    color: value ? '#fff' : 'var(--text-muted)',
+                    fontSize: '0.7rem', fontWeight: 'bold',
+                  }}>
+                    {value ? <CheckCircle2 size={14} /> : idx + 1}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-main)' }}>{step.label}</span>
+                    {!step.selfCapture && !value && (
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>{step.hint}</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right: Value or Capture button or Admin editor */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                  {canEditArrivalDepart && isEditing ? (
+                    <>
+                      <input type="hidden" name={step.formName} value={toLocalISO(value)} />
+                      <DateTimePicker name={`${step.formName}_edit`} defaultValue={toLocalISO(value)} disabled={isPending} onChange={(v: string) => {
+                        setCurrentLog((prev: any) => ({ ...(prev || {}), [step.key]: v }))
+                      }} />
+                    </>
+                  ) : (
+                    <>
+                      <input type="hidden" name={step.formName} value={toLocalISO(value)} />
+                      {value ? (
+                        <span style={{ fontWeight: 'bold', fontSize: '0.88rem', color: step.color, whiteSpace: 'nowrap' }}>
+                          {new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                      ) : step.selfCapture ? (
+                        <button
+                          type="button"
+                          disabled={isPending || !canCapture}
+                          onClick={() => captureTimeField(step.key, step.label)}
+                          style={{
+                            padding: '0.35rem 0.75rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid ' + (canCapture ? step.color : 'var(--border-color)'),
+                            backgroundColor: canCapture ? step.color : 'transparent',
+                            color: canCapture ? '#fff' : 'var(--text-muted)',
+                            fontSize: '0.75rem',
+                            fontWeight: '600',
+                            cursor: canCapture ? 'pointer' : 'not-allowed',
+                            display: 'flex', alignItems: 'center', gap: '0.35rem',
+                            opacity: canCapture ? 1 : 0.5,
+                            transition: 'all 0.2s ease',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <StepIcon size={13} /> Capture Now
+                        </button>
+                      ) : (
+                        <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            )
+          })}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
-
-        {/* Timings */}
-        <div>
-          <label>Start Time (From Home)</label>
-          <DateTimePicker name="startHome" defaultValue={toLocalISO(currentLog?.start_from_home)} disabled={isPending || !isEditing} />
-        </div>
-
-        <div>
-          <label>Activity Start Time</label>
-          <DateTimePicker name="activityStart" defaultValue={toLocalISO(currentLog?.activity_start)} disabled={isPending || !isEditing} />
-        </div>
-
-        <div>
-          <label>Activity End Time</label>
-          <DateTimePicker name="activityEnd" defaultValue={toLocalISO(currentLog?.activity_end)} disabled={isPending || !isEditing} />
-        </div>
-
-        <div>
-          <label>End Time (Reached Home)</label>
-          <DateTimePicker name="endHome" defaultValue={toLocalISO(currentLog?.end_reached_home)} disabled={isPending || !isEditing} />
-        </div>
 
         {/* Parts */}
         <div style={{ gridColumn: "1 / -1" }}>
@@ -652,7 +714,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
         {!isEditing ? (
           <button 
             type="button" 
-            onClick={() => setIsEditing(true)} 
+            onClick={() => { setIsEditing(true); setError(null); setSuccess(null); }} 
             className="btn btn-primary" 
             disabled={isPending}
             style={{ width: '100%' }}
