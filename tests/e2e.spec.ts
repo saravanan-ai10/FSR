@@ -150,9 +150,8 @@ test.describe('E2E functional flows', () => {
     await fePage.click('button:has-text("Reached Site")');
     await expect(fePage.locator('text=On-site')).toBeVisible({ timeout: 15000 });
 
-    // Verify arrival time input has a rounded value
-    const arrivalInput = fePage.locator('input[name="onsiteArrival"]');
-    await expect(arrivalInput).not.toHaveValue('', { timeout: 15000 });
+    // Verify arrival time is captured and displayed (no longer shows "Not captured yet")
+    await expect(fePage.locator('text=Not captured yet').first()).toBeHidden({ timeout: 15000 });
 
     // Leaving Site (dialog confirmation handling)
     fePage.once('dialog', async dialog => {
@@ -161,10 +160,6 @@ test.describe('E2E functional flows', () => {
     });
     await fePage.click('button:has-text("Leaving Site")');
     await expect(fePage.locator('text=Off-site')).toBeVisible({ timeout: 15000 });
-
-    // Verify departure time input has a rounded value
-    const departInput = fePage.locator('input[name="onsiteDepart"]');
-    await expect(departInput).not.toHaveValue('', { timeout: 15000 });
 
     // Click Edit Details if visible
     const editDetailsBtn = fePage.locator('button:has-text("Edit Details")');

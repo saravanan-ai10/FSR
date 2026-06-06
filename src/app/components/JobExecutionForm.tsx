@@ -337,17 +337,61 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
         <input type="hidden" name="partsUsed" value={JSON.stringify(parts)} />
         <input type="hidden" name="status" value={isFollowUp ? 'ongoing' : 'finished'} />
 
+        {/* Onsite Arrival & Departure - Separate Read-Only Rows (captured by buttons only) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '0.5rem' }}>
+          <div style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-color)',
+            backgroundColor: currentLog?.onsite_arrival ? 'rgba(16,185,129,0.06)' : 'var(--bg-main)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Onsite Arrival</span>
+            </div>
+            {canEditArrivalDepart && isEditing ? (
+              <DateTimePicker name="onsiteArrival" defaultValue={toLocalISO(currentLog?.onsite_arrival)} disabled={isPending} />
+            ) : (
+              <>
+                <input type="hidden" name="onsiteArrival" value={toLocalISO(currentLog?.onsite_arrival)} />
+                <span style={{ fontWeight: 'bold', fontSize: '0.95rem', color: currentLog?.onsite_arrival ? 'var(--success)' : 'var(--text-muted)' }}>
+                  {currentLog?.onsite_arrival
+                    ? new Date(currentLog.onsite_arrival).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                    : '—  Not captured yet'}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-color)',
+            backgroundColor: currentLog?.onsite_depart ? 'rgba(239,68,68,0.04)' : 'var(--bg-main)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Onsite Departure</span>
+            </div>
+            {canEditArrivalDepart && isEditing ? (
+              <DateTimePicker name="onsiteDepart" defaultValue={toLocalISO(currentLog?.onsite_depart)} disabled={isPending} />
+            ) : (
+              <>
+                <input type="hidden" name="onsiteDepart" value={toLocalISO(currentLog?.onsite_depart)} />
+                <span style={{ fontWeight: 'bold', fontSize: '0.95rem', color: currentLog?.onsite_depart ? 'var(--danger)' : 'var(--text-muted)' }}>
+                  {currentLog?.onsite_depart
+                    ? new Date(currentLog.onsite_depart).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                    : '—  Not captured yet'}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
 
         {/* Timings */}
         <div>
           <label>Start Time (From Home)</label>
           <DateTimePicker name="startHome" defaultValue={toLocalISO(currentLog?.start_from_home)} disabled={isPending || !isEditing} />
-        </div>
-
-        <div>
-          <label>Onsite Arrival Time</label>
-          <DateTimePicker name="onsiteArrival" defaultValue={toLocalISO(currentLog?.onsite_arrival)} disabled={isPending || !isEditing || !canEditArrivalDepart} />
         </div>
 
         <div>
@@ -358,11 +402,6 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
         <div>
           <label>Activity End Time</label>
           <DateTimePicker name="activityEnd" defaultValue={toLocalISO(currentLog?.activity_end)} disabled={isPending || !isEditing} />
-        </div>
-
-        <div>
-          <label>Onsite Depart Time</label>
-          <DateTimePicker name="onsiteDepart" defaultValue={toLocalISO(currentLog?.onsite_depart)} disabled={isPending || !isEditing || !canEditArrivalDepart} />
         </div>
 
         <div>
