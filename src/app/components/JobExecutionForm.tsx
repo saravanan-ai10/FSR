@@ -292,6 +292,18 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     }
   }
 
+  // Convert local datetime string to absolute UTC ISO string
+  const toUTCISO = (dateStr: string) => {
+    if (!dateStr) return ''
+    try {
+      const d = new Date(dateStr)
+      if (isNaN(d.getTime())) return ''
+      return d.toISOString()
+    } catch {
+      return ''
+    }
+  }
+
   // Capture the current time rounded to the nearest 15 minutes
   const captureRoundedNow = () => {
     const now = new Date()
@@ -327,7 +339,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     // Append all times including the newly captured one
     timeSteps.forEach(t => {
       const v = t.key === field ? time : currentLog?.[t.key]
-      if (v) formData.append(t.formName, toLocalISO(v))
+      if (v) formData.append(t.formName, toUTCISO(v))
     })
     
     // Intentionally omit partsUsed, summary, and status here!
@@ -449,14 +461,14 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
             {canEditArrivalDepart && isEditing ? (
               <>
-                <input type="hidden" name={step.formName} value={toLocalISO(value)} />
+                <input type="hidden" name={step.formName} value={toUTCISO(value)} />
                 <DateTimePicker name={`${step.formName}_edit`} defaultValue={toLocalISO(value)} disabled={isPending} onChange={(v: string) => {
                   setCurrentLog((prev: any) => ({ ...(prev || {}), [step.key]: v }))
                 }} />
               </>
             ) : (
               <>
-                <input type="hidden" name={step.formName} value={toLocalISO(value)} />
+                <input type="hidden" name={step.formName} value={toUTCISO(value)} />
                 {value ? (
                   <span style={{ fontWeight: 'bold', fontSize: '0.88rem', color: step.color, whiteSpace: 'nowrap' }}>
                     {new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}

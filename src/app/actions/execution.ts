@@ -26,11 +26,11 @@ function roundToNearest15(dateString: string): string {
   if (!dateString) return dateString
   const date = new Date(dateString)
   if (isNaN(date.getTime())) return dateString
-  const minutes = date.getMinutes()
+  const minutes = date.getUTCMinutes()
   const rounded = Math.round(minutes / 15) * 15
-  date.setMinutes(rounded)
-  date.setSeconds(0)
-  date.setMilliseconds(0)
+  date.setUTCMinutes(rounded)
+  date.setUTCSeconds(0)
+  date.setUTCMilliseconds(0)
   return date.toISOString()
 }
 
