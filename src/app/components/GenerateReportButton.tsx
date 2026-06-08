@@ -15,7 +15,7 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
     setMounted(true);
   }, []);
   
-  const reportRef = useRef<HTMLDivElement>(null);
+  const reportRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const formatTime = (timeStr: string) => {
     if (!timeStr) return "";
@@ -42,38 +42,50 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
   };
 
   const generatePDF = async () => {
-    if (!reportRef.current) return;
+    if (!reportRefs.current || reportRefs.current.length === 0) return;
     setIsGenerating(true);
     
     try {
-      // We temporarily clone the element to a hidden container to capture it at full 800px width
-      const clone = reportRef.current.cloneNode(true) as HTMLElement;
-      clone.style.width = '800px';
-      clone.style.position = 'absolute';
-      clone.style.left = '-9999px';
-      clone.style.top = '-9999px';
-      clone.style.transform = 'none';
-      clone.style.margin = '0';
-      clone.style.boxShadow = 'none';
-      document.body.appendChild(clone);
-
-      await new Promise(r => setTimeout(r, 100)); // wait for rendering
-
-      const canvas = await html2canvas(clone, {
-        scale: 2,
-        useCORS: true,
-        logging: false
-      });
-
-      document.body.removeChild(clone);
-
-      const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
-      
       const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
       
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      let pageAdded = false;
+
+      for (let i = 0; i < logs.length; i++) {
+        const pageRef = reportRefs.current[i];
+        if (!pageRef) continue;
+        
+        const clone = pageRef.cloneNode(true) as HTMLElement;
+        clone.style.width = '800px';
+        clone.style.position = 'absolute';
+        clone.style.left = '-9999px';
+        clone.style.top = '-9999px';
+        clone.style.transform = 'none';
+        clone.style.margin = '0';
+        clone.style.boxShadow = 'none';
+        document.body.appendChild(clone);
+
+        await new Promise(r => setTimeout(r, 100)); // wait for rendering
+
+        const canvas = await html2canvas(clone, {
+          scale: 2,
+          useCORS: true,
+          logging: false
+        });
+
+        document.body.removeChild(clone);
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+        
+        if (pageAdded) {
+          pdf.addPage();
+        }
+        
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pageAdded = true;
+      }
+      
       pdf.save(`Service_Report_${job.ticket_number}.pdf`);
       
     } catch (error) {
@@ -84,28 +96,8 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
     }
   };
 
-  // Compile all activities into a safe React node array for the layout
-  const activitiesList = logs.map((log, i) => (
-    <div key={i}>{i + 1}. {log.summary || 'Routine check performed.'}</div>
-  ));
-
-  // Compile all parts into one array and deduplicate
-  const allPartsMap = new Map();
-  logs.forEach(log => {
-    if (log.parts_used && log.parts_used.length > 0) {
-      log.parts_used.forEach((part: any) => {
-        if (!allPartsMap.has(part.installed_serial)) {
-          allPartsMap.set(part.installed_serial, part);
-        }
-      });
-    } else if (log.arrived_serial_number) {
-      if (!allPartsMap.has(log.arrived_serial_number)) {
-        allPartsMap.set(log.arrived_serial_number, { installed_serial: log.arrived_serial_number, removed_serial: '' });
-      }
-    }
-  });
-  const allParts = Array.from(allPartsMap.values());
-  const engineerNames = Array.from(new Set(logs.map((log: any) => log.engineer?.full_name).filter(Boolean))).join(", ") || 'N/A';
+  // Find if ANY log is signed
+  const isAnySigned = logs.some(log => log.customer_signature);
 
   return (
     <div style={{ marginTop: "1.5rem" }}>
@@ -139,7 +131,7 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
 
           <div style={{ width: '100%', maxWidth: '800px', margin: '0 auto', backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
             <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-              {!job.customer_signature ? (
+              {!isAnySigned ? (
                 <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
                   Not yet signed by customer
                 </div>
@@ -155,15 +147,34 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
             </div>
 
             {/* The Visual PDF Template (Excel Style) */}
-            <div style={{ overflowX: 'auto', backgroundColor: '#e5e7eb', padding: '1rem' }}>
-                  <div ref={reportRef} style={{ width: '800px', minHeight: '1000px', backgroundColor: 'white', color: 'black', fontFamily: 'sans-serif', margin: '0 auto', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
+            <div style={{ overflowX: 'auto', backgroundColor: '#e5e7eb', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              {logs.map((log, logIndex) => {
+                const activitiesList = <div key={0}>1. {log.summary || 'Routine check performed.'}</div>;
+
+                const allPartsMap = new Map();
+                if (log.parts_used && log.parts_used.length > 0) {
+                  log.parts_used.forEach((part: any) => {
+                    if (!allPartsMap.has(part.installed_serial)) {
+                      allPartsMap.set(part.installed_serial, part);
+                    }
+                  });
+                } else if (log.arrived_serial_number) {
+                  if (!allPartsMap.has(log.arrived_serial_number)) {
+                    allPartsMap.set(log.arrived_serial_number, { installed_serial: log.arrived_serial_number, removed_serial: '' });
+                  }
+                }
+                const allParts = Array.from(allPartsMap.values());
+                const engineerNames = log.engineer?.full_name || 'N/A';
+
+                return (
+                  <div key={log.id} ref={(el) => { if (el) reportRefs.current[logIndex] = el; }} style={{ width: '800px', minHeight: '1000px', backgroundColor: 'white', color: 'black', fontFamily: 'sans-serif', margin: '0 auto', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
                     
                     {/* Header */}
                     <div style={{ borderBottom: '2px solid black', padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                       <div style={{ position: 'absolute', left: '20px' }}>
                         <img src="/logo.png" alt="Rapid Systemz" style={{ height: '40px' }} />
                       </div>
-                      <h2 style={{ margin: 0, fontSize: '24px', letterSpacing: '2px', textDecoration: 'underline' }}>SERVICE REPORT</h2>
+                      <h2 style={{ margin: 0, fontSize: '24px', letterSpacing: '2px', textDecoration: 'underline' }}>SERVICE REPORT {logs.length > 1 ? `(Day ${logIndex + 1})` : ''}</h2>
                     </div>
 
                     {/* Job Info Grid */}
@@ -176,7 +187,7 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                         )}
                       </div>
                       <div style={{ padding: '10px' }}>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Date:</strong> <span>{formatDate(job.requested_start_time)}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Date:</strong> <span>{formatDate(log.activity_start || log.updated_at)}</span></div>
                         <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Ticket No:</strong> <span>{job.ticket_number}</span></div>
                         {job.contractor_ticket_number && (
                           <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contractor Ticket:</strong> <span>{job.contractor_ticket_number}</span></div>
@@ -241,7 +252,7 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                       </table>
                     </div>
 
-                    {/* Engineer Details Table */}
+                    {/* Engineer Details Table (Only showing this log's times) */}
                     <div style={{ borderBottom: '2px solid black' }}>
                       <div style={{ padding: '5px 10px', borderBottom: '1px solid black', fontWeight: 'bold' }}>Scope of Engineer Details</div>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
@@ -258,18 +269,16 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                           </tr>
                         </thead>
                         <tbody>
-                          {logs.map((log, index) => (
-                            <tr key={index}>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{log.engineer?.full_name}</td>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatDate(log.activity_start || log.updated_at)}</td>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.start_from_home)}</td>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.onsite_arrival)}</td>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_start)}</td>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_end)}</td>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.onsite_depart)}</td>
-                              <td style={{ borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.end_reached_home)}</td>
-                            </tr>
-                          ))}
+                          <tr>
+                            <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{log.engineer?.full_name}</td>
+                            <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatDate(log.activity_start || log.updated_at)}</td>
+                            <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.start_from_home)}</td>
+                            <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.onsite_arrival)}</td>
+                            <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_start)}</td>
+                            <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_end)}</td>
+                            <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.onsite_depart)}</td>
+                            <td style={{ borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.end_reached_home)}</td>
+                          </tr>
                         </tbody>
                       </table>
                     </div>
@@ -292,7 +301,7 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                             backgroundColor: 'white',
                             color: 'black'
                           }}>
-                            {job.status === 'finished' || job.status === 'completed' ? '✓' : ''}
+                            {(job.status === 'finished' || job.status === 'completed') && (logIndex === logs.length - 1) ? '✓' : ''}
                           </div>
                           <span>Completed</span>
                         </div>
@@ -310,34 +319,34 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                             backgroundColor: 'white',
                             color: 'black'
                           }}>
-                            {job.status !== 'finished' && job.status !== 'completed' ? '✓' : ''}
+                            {(job.status !== 'finished' && job.status !== 'completed') || (logIndex < logs.length - 1) ? '✓' : ''}
                           </div>
                           <span>Follow up / Pending</span>
                         </div>
                       </div>
                       
-                      {!!job.customer_signature && (
+                      {!!log.customer_signature && (
                         <div style={{ marginBottom: '15px', fontSize: '14px', border: '1px solid #ddd', padding: '10px', minHeight: '60px' }}>
                           <strong>For Customer:</strong> The above work has been completed as stated above with satisfaction.<br/>
-                          <strong>Rating:</strong> {job.customer_rating ? `${job.customer_rating} / 5 Stars` : 'Not Rated'}<br/>
-                          <strong>Remarks, if any:</strong> {job.customer_remarks || ''}
+                          <strong>Rating:</strong> {log.customer_rating ? `${log.customer_rating} / 5 Stars` : 'Not Rated'}<br/>
+                          <strong>Remarks, if any:</strong> {log.customer_remarks || ''}
                         </div>
                       )}
 
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '30px' }}>
                         <div>
                           <div style={{ borderBottom: '1px solid black', paddingBottom: '5px' }}><strong>Engineer Name(s):</strong> {engineerNames}</div>
-                          <div style={{ marginTop: '5px', marginBottom: '15px' }}><strong>Date:</strong> {formatDate(job.updated_at)}</div>
+                          <div style={{ marginTop: '5px', marginBottom: '15px' }}><strong>Date:</strong> {formatDate(log.updated_at)}</div>
                           
                           <div style={{ textAlign: 'center' }}>
-                            {!job.engineer_signature ? (
+                            {!log.engineer_signature ? (
                               <div style={{ height: '80px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '1px dashed #999', color: '#666', fontStyle: 'italic', paddingBottom: '10px' }}>
                                 Not signed by engineer
                               </div>
                             ) : (
                               <>
                                 <div style={{ borderBottom: '1px solid black', height: '80px', position: 'relative' }}>
-                                  <img src={job.engineer_signature} style={{ height: '70px', position: 'absolute', bottom: '2px', left: '50%', transform: 'translateX(-50%)' }} />
+                                  <img src={log.engineer_signature} style={{ height: '70px', position: 'absolute', bottom: '2px', left: '50%', transform: 'translateX(-50%)' }} />
                                 </div>
                                 <div style={{ marginTop: '5px' }}><strong>Engineer Signature</strong></div>
                               </>
@@ -345,15 +354,15 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                           </div>
                         </div>
                         <div style={{ textAlign: 'center' }}>
-                          {!job.customer_signature ? (
+                          {!log.customer_signature ? (
                             <div style={{ height: '80px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '1px dashed #999', color: '#666', fontStyle: 'italic', paddingBottom: '10px' }}>
                               Signature not required for Follow-up / Pending work
                             </div>
                           ) : (
                             <>
                               <div style={{ borderBottom: '1px solid black', height: '80px', position: 'relative' }}>
-                                {job.customer_signature ? (
-                                  <img src={job.customer_signature} style={{ height: '70px', position: 'absolute', bottom: '2px', left: '50%', transform: 'translateX(-50%)' }} />
+                                {log.customer_signature ? (
+                                  <img src={log.customer_signature} style={{ height: '70px', position: 'absolute', bottom: '2px', left: '50%', transform: 'translateX(-50%)' }} />
                                 ) : (
                                   <span style={{ color: '#ccc', position: 'absolute', bottom: '5px', left: '50%', transform: 'translateX(-50%)' }}>No Signature</span>
                                 )}
@@ -366,7 +375,9 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                     </div>
 
                   </div>
-                </div>
+                );
+              })}
+            </div>
           </div>
         </div>,
         document.body

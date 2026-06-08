@@ -27,10 +27,10 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
 
   // Signature state
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [isFollowUp, setIsFollowUp] = useState<boolean>(!job.customer_signature)
+  const [isFollowUp, setIsFollowUp] = useState<boolean>(job.status !== 'finished' && job.status !== 'completed')
   const [hasNewSignature, setHasNewSignature] = useState(false)
-  const [rating, setRating] = useState<number>(job.customer_rating || 5)
-  const [remarks, setRemarks] = useState(job.customer_remarks || '')
+  const [rating, setRating] = useState<number>(currentLog?.customer_rating || 5)
+  const [remarks, setRemarks] = useState(currentLog?.customer_remarks || '')
   
   const feCanvasRef = useRef<HTMLCanvasElement>(null)
   const [hasNewFeSignature, setHasNewFeSignature] = useState(false)
@@ -97,6 +97,12 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
         }
       }
     }
+    
+    // Sync signature states when log changes
+    setRating(currentLog?.customer_rating || 5)
+    setRemarks(currentLog?.customer_remarks || '')
+    setHasNewSignature(false)
+    setHasNewFeSignature(false)
   }
 
 
@@ -382,13 +388,13 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     
     const currentStatus = formData.get('status') as string;
 
-    if (currentStatus === 'finished' && !hasNewSignature && !job.customer_signature) {
+    if (currentStatus === 'finished' && !hasNewSignature && !currentLog?.customer_signature) {
       setError("A customer signature is required to close the ticket.")
       setIsPending(false)
       return
     }
     
-    if (currentStatus === 'finished' && !hasNewFeSignature && !job.engineer_signature) {
+    if (currentStatus === 'finished' && !hasNewFeSignature && !currentLog?.engineer_signature) {
       setError("An engineer signature is required to close the ticket.")
       setIsPending(false)
       return
@@ -397,13 +403,18 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     // Process form data
     const result = await updateJobLog(formData)
     
-    // Process signature if it's finished and we have a new signature
+    // Process signature if we have a new signature or updated rating/remarks
     let sigResult = null;
-    const feSignatureDataUrl = hasNewFeSignature && feCanvasRef.current ? feCanvasRef.current.toDataURL('image/png') : job.engineer_signature;
-    const custSignatureDataUrl = hasNewSignature && canvasRef.current ? canvasRef.current.toDataURL('image/png') : job.customer_signature;
+    const feSignatureDataUrl = hasNewFeSignature && feCanvasRef.current ? feCanvasRef.current.toDataURL('image/png') : null;
+    const custSignatureDataUrl = hasNewSignature && canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
+    
+    const savedLogId = currentLog?.id || result?.logId;
+    
+    const hasRatingChanged = rating !== (currentLog?.customer_rating || 5);
+    const hasRemarksChanged = remarks !== (currentLog?.customer_remarks || '');
 
-    if (currentStatus === 'finished' || currentStatus === 'completed') {
-      sigResult = await saveCustomerSignoff(job.id, custSignatureDataUrl, rating, remarks, feSignatureDataUrl)
+    if (savedLogId && (hasNewSignature || hasNewFeSignature || hasRatingChanged || hasRemarksChanged || currentStatus === 'finished')) {
+      sigResult = await saveCustomerSignoff(job.id, savedLogId, custSignatureDataUrl, rating, remarks, feSignatureDataUrl)
     }
     
     if (result?.error) {
@@ -813,17 +824,17 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
               </div>
             </div>
 
-              {isFollowUp ? (
+              {isFollowUp && (
                 <div style={{ color: 'var(--text-muted)', fontStyle: 'italic', padding: '1rem', backgroundColor: 'white', borderRadius: 'var(--radius-md)' }}>
-                  Signature and rating are not required for Follow up / Pending jobs. You can still save details and generate today&apos;s Service Report.
+                  Signature and rating are optional for Follow up / Pending jobs, but can be captured if requested by the client.
                 </div>
-              ) : (
+              )}
                 <>
                   <div>
                     <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Customer Signature</label>
-                    {job.customer_signature && !hasNewSignature ? (
+                    {currentLog?.customer_signature && !hasNewSignature ? (
                       <div style={{ position: 'relative', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '1rem', backgroundColor: 'white', textAlign: 'center' }}>
-                        <img src={job.customer_signature} alt="Customer Signature" style={{ maxHeight: '120px' }} />
+                        <img src={currentLog.customer_signature} alt="Customer Signature" style={{ maxHeight: '120px' }} />
                         {isEditing && (
                           <button 
                             type="button"
@@ -835,7 +846,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
                           </button>
                         )}
                         <div style={{ color: 'var(--success)', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
-                          <CheckCircle2 size={16} /> Signed on {new Date(job.customer_signed_at).toLocaleDateString()}
+                          <CheckCircle2 size={16} /> Signed on {new Date(currentLog.customer_signed_at).toLocaleDateString()}
                         </div>
                       </div>
                     ) : (
@@ -877,9 +888,9 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
                   
                   <div>
                     <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Engineer Signature</label>
-                    {job.engineer_signature && !hasNewFeSignature ? (
+                    {currentLog?.engineer_signature && !hasNewFeSignature ? (
                       <div style={{ position: 'relative', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '1rem', backgroundColor: 'white', textAlign: 'center' }}>
-                        <img src={job.engineer_signature} alt="Engineer Signature" style={{ maxHeight: '120px' }} />
+                        <img src={currentLog.engineer_signature} alt="Engineer Signature" style={{ maxHeight: '120px' }} />
                         {isEditing && (
                           <button 
                             type="button"

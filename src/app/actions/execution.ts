@@ -208,10 +208,11 @@ export async function updateJobLog(formData: FormData) {
 
 export async function saveCustomerSignoff(
   jobId: string, 
-  signatureDataUrl: string, 
+  logId: string,
+  signatureDataUrl: string | null, 
   rating: number, 
   remarks: string,
-  feSignatureDataUrl?: string
+  feSignatureDataUrl?: string | null
 ) {
   try {
     const { supabase, adminSupabase, user, role } = await verifyEngineer()
@@ -232,31 +233,28 @@ export async function saveCustomerSignoff(
     // Verify job is not locked
     const { data: job } = await supabase
       .from('jobs')
-      .select('status, customer_signature')
+      .select('status')
       .eq('id', jobId)
       .single()
       
     if (!job || job.status === 'completed') {
       throw new Error("Forbidden: Cannot sign off a locked/completed job.")
     }
-    if (job.customer_signature && !feSignatureDataUrl) {
-      // If we are just updating rating, allow it
-      // throw new Error("A signature already exists for this job.")
-    }
+    
     const updatePayload: any = {
-      customer_signature: signatureDataUrl,
       customer_rating: rating,
       customer_remarks: remarks,
       customer_signed_at: new Date().toISOString()
     }
-    if (feSignatureDataUrl) {
-      updatePayload.engineer_signature = feSignatureDataUrl
-    }
+    
+    if (signatureDataUrl) updatePayload.customer_signature = signatureDataUrl
+    if (feSignatureDataUrl) updatePayload.engineer_signature = feSignatureDataUrl
     
     const { error } = await adminSupabase
-      .from('jobs')
+      .from('job_logs')
       .update(updatePayload)
-      .eq('id', jobId)
+      .eq('id', logId)
+      .eq('job_id', jobId)
 
     if (error) throw error
 
