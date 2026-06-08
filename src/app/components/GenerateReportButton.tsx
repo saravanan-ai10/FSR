@@ -192,20 +192,20 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                     {/* Job Info Grid */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '2px solid black' }}>
                       <div style={{ borderRight: '1px solid black', padding: '10px' }}>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Company Name:</strong> <span>{job.client_name || '—'}</span></div>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Address:</strong> <span>{job.client_address || 'N/A'}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ minWidth: '145px' }}>Company Name:</strong> <span>{job.client_name || '—'}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ minWidth: '145px' }}>Address:</strong> <span>{job.client_address || 'N/A'}</span></div>
                         {job.poc_name && (
-                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contact Person:</strong> <span>{job.poc_name}</span></div>
+                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ minWidth: '145px' }}>Contact Person:</strong> <span>{job.poc_name}</span></div>
                         )}
                       </div>
                       <div style={{ padding: '10px' }}>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Date:</strong> <span>{formatDate(log.activity_start || log.updated_at)}</span></div>
-                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Ticket No:</strong> <span>{job.ticket_number}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ minWidth: '145px' }}>Date:</strong> <span>{formatDate(log.activity_start || log.updated_at)}</span></div>
+                        <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ minWidth: '145px' }}>Ticket No:</strong> <span>{job.ticket_number}</span></div>
                         {job.contractor_ticket_number && (
-                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contractor Ticket:</strong> <span>{job.contractor_ticket_number}</span></div>
+                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ minWidth: '145px' }}>Contractor Ticket:</strong> <span>{job.contractor_ticket_number}</span></div>
                         )}
                         {job.poc_contact && (
-                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ width: '130px' }}>Contact No/Email:</strong> <span>{job.poc_contact}</span></div>
+                          <div style={{ display: 'flex', marginBottom: '5px' }}><strong style={{ minWidth: '145px' }}>Contact No/Email:</strong> <span>{job.poc_contact}</span></div>
                         )}
                       </div>
                     </div>

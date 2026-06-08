@@ -39,7 +39,8 @@ export default async function EngineerDashboard() {
         requested_start_time,
         client_name,
         client_address,
-        client_map_link
+        client_map_link,
+        contractor_ticket_number
       )
     `)
     .eq("engineer_id", user.id);
@@ -56,7 +57,8 @@ export default async function EngineerDashboard() {
         requested_start_time,
         client_name,
         client_address,
-        client_map_link
+        client_map_link,
+        contractor_ticket_number
       )
     `)
     .eq("engineer_id", user.id);
@@ -142,6 +144,11 @@ export default async function EngineerDashboard() {
                       </span>
                     )}
                   </h3>
+                  {job.contractor_ticket_number && (
+                    <div style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginBottom: "0.5rem" }}>
+                      Client Ticket: <strong>{job.contractor_ticket_number}</strong>
+                    </div>
+                  )}
                   <span style={{ 
                     color: labelColor, 
                     fontWeight: "500", 
