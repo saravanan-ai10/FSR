@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Clock, Building, Calendar, ShieldCheck } from "lucide-react";
 import JobExecutionForm from "@/app/components/JobExecutionForm";
 import GenerateReportButton from "@/app/components/GenerateReportButton";
+import { formatSGTDisplay } from "@/utils/timezone";
 
 export default async function JobExecutionPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -136,7 +137,7 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
                 <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block" }}>Requested Start Time</span>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: "bold" }}>
                   <Calendar size={16} />
-                  {new Date(job.requested_start_time).toLocaleString()}
+                  {formatSGTDisplay(job.requested_start_time)}
                 </div>
               </div>
 

@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Clock, Building, User, ReceiptText, Download, Briefcase } from "lucide-react";
+import { formatSGTDate } from "@/utils/timezone";
 import ReportsFilter from "@/app/components/ReportsFilter";
 import ExportCsvButton from "@/app/components/ExportCsvButton";
 
@@ -192,7 +193,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 {reportData.map((row: any) => (
                   <tr key={row.id} style={{ borderBottom: "1px solid var(--border-color)" }} className="table-row-hover">
                     <td style={{ padding: "1rem", fontSize: "0.875rem", whiteSpace: "nowrap" }}>
-                      {new Date(row.start_from_home).toLocaleDateString()}
+                      {formatSGTDate(row.start_from_home)}
                     </td>
                     <td style={{ padding: "1rem", fontWeight: "500" }}>
                       <Link href={`/admin/jobs/${row.job_id}`} style={{ color: "var(--secondary)", textDecoration: "none" }}>

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Edit2, X } from 'lucide-react'
 import { updateJobDetails } from '@/app/actions/job'
+import { toSGTInputStringRounded } from '@/utils/timezone'
 import DateTimePicker from './DateTimePicker'
 
 interface Resource {
@@ -42,23 +43,8 @@ export default function EditJobModal({
     }
   }, [])
 
-  // Format datetime-local string (YYYY-MM-DDThh:mm) and round to nearest 15 minutes
-  const formatForInput = (isoString: string) => {
-    if (!isoString) return ''
-    const date = new Date(isoString)
-    
-    // Round to nearest 15 minutes
-    const minutes = date.getMinutes()
-    const roundedMinutes = Math.round(minutes / 15) * 15
-    date.setMinutes(roundedMinutes)
-    date.setSeconds(0)
-    date.setMilliseconds(0)
-
-    // Adjust for local timezone offset to display correctly in the input
-    const tzOffset = date.getTimezoneOffset() * 60000
-    const localISOTime = (new Date(date.getTime() - tzOffset)).toISOString().slice(0, 16)
-    return localISOTime
-  }
+  // Format datetime-local string (YYYY-MM-DDThh:mm) and round to nearest 15 minutes (Strict SGT)
+  const formatForInput = (isoString: string) => toSGTInputStringRounded(isoString)
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true)

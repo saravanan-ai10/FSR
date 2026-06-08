@@ -1,0 +1,199 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: e2e.spec.ts >> E2E functional flows >> Admin creates a job, Engineer executes it, and Admin locks the ticket
+- Location: tests\e2e.spec.ts:68:7
+
+# Error details
+
+```
+Test timeout of 60000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - link "Rapid Systemz" [ref=e5] [cursor=pointer]:
+        - /url: /admin
+        - img "Rapid Systemz" [ref=e6]
+      - navigation [ref=e7]:
+        - generic [ref=e8]: Navigation
+        - link "Dashboard" [ref=e9] [cursor=pointer]:
+          - /url: /admin
+          - img [ref=e10]
+          - generic [ref=e15]: Dashboard
+        - link "Job Allocation" [ref=e16] [cursor=pointer]:
+          - /url: /admin/jobs
+          - img [ref=e17]
+          - generic [ref=e20]: Job Allocation
+        - link "Engineer Tracking" [ref=e21] [cursor=pointer]:
+          - /url: /admin/engineers
+          - img [ref=e22]
+          - generic [ref=e27]: Engineer Tracking
+        - link "Reports" [ref=e28] [cursor=pointer]:
+          - /url: /admin/reports
+          - img [ref=e29]
+          - generic [ref=e32]: Reports
+        - link "Resource Master" [ref=e33] [cursor=pointer]:
+          - /url: /admin/resources
+          - img [ref=e34]
+          - generic [ref=e38]: Resource Master
+      - generic [ref=e39]:
+        - generic [ref=e40]: Account
+        - button "Sign Out" [ref=e41] [cursor=pointer]:
+          - img [ref=e42]
+          - generic [ref=e45]: Sign Out
+    - main [ref=e46]:
+      - generic [ref=e47]:
+        - generic [ref=e49]:
+          - heading "Job Allocation" [level=1] [ref=e50]
+          - paragraph [ref=e51]: Schedule and manage client/contractor tickets
+        - generic [ref=e52]:
+          - generic [ref=e54]:
+            - generic [ref=e55]:
+              - heading "Allocate New Job" [level=2] [ref=e56]
+              - button "Cancel" [ref=e57] [cursor=pointer]
+            - generic [ref=e58]:
+              - generic [ref=e59]:
+                - generic [ref=e60]:
+                  - generic [ref=e61]: Rapid Systems Ticket Number
+                  - textbox "Generating ticket..." [ref=e62]: "2002002"
+                - generic [ref=e63]:
+                  - generic [ref=e64]: Requested Date & Time
+                  - generic [ref=e66]:
+                    - textbox [ref=e67]: 2026-06-07
+                    - combobox [ref=e68] [cursor=pointer]:
+                      - option "12 AM"
+                      - option "1 AM"
+                      - option "2 AM"
+                      - option "3 AM"
+                      - option "4 AM"
+                      - option "5 AM"
+                      - option "6 AM"
+                      - option "7 AM"
+                      - option "8 AM"
+                      - option "9 AM" [selected]
+                      - option "10 AM"
+                      - option "11 AM"
+                      - option "12 PM"
+                      - option "1 PM"
+                      - option "2 PM"
+                      - option "3 PM"
+                      - option "4 PM"
+                      - option "5 PM"
+                      - option "6 PM"
+                      - option "7 PM"
+                      - option "8 PM"
+                      - option "9 PM"
+                      - option "10 PM"
+                      - option "11 PM"
+                    - combobox [ref=e69] [cursor=pointer]:
+                      - option ":00" [selected]
+                      - option ":15"
+                      - option ":30"
+                      - option ":45"
+              - generic [ref=e70]:
+                - generic [ref=e72]: Client Information
+                - generic [ref=e73]:
+                  - generic [ref=e74]:
+                    - generic [ref=e75]: Client Name
+                    - textbox "e.g. ABC Corporation" [ref=e76]: Test Client Inc.
+                  - generic [ref=e77]:
+                    - generic [ref=e78]: Client Address
+                    - textbox "e.g. 123 Main St, Kuala Lumpur" [ref=e79]: 100 Test Blvd, Cyberjaya
+                - generic [ref=e80]:
+                  - generic [ref=e81]:
+                    - img [ref=e82]
+                    - text: Google Maps Link (Optional)
+                  - textbox "https://maps.google.com/..." [ref=e85]: https://maps.google.com/?q=Cyberjaya
+                - generic [ref=e86]:
+                  - generic [ref=e87]:
+                    - generic [ref=e88]: PoC Name (Point of Contact)
+                    - textbox "e.g. John Doe" [ref=e89]: Jane Doe
+                  - generic [ref=e90]:
+                    - generic [ref=e91]: PoC Contact (Phone/Email)
+                    - textbox "e.g. +6012-3456789" [ref=e92]: jane@testclient.com
+              - generic [ref=e94]:
+                - generic [ref=e95]: Main Contractor
+                - combobox [ref=e96]:
+                  - option "Select a Contractor..."
+                  - option "Self (Rapid Systems Direct Works)" [selected]
+                  - option "Brocent"
+                  - option "Evernex"
+                  - option "exeo"
+                  - option "Ion"
+                  - option "VIVID"
+              - generic [ref=e97]:
+                - generic [ref=e98]: Job Description (Optional)
+                - textbox "Enter any specific instructions or job details..." [active] [ref=e99]: E2E Testing allocation
+              - generic [ref=e100]:
+                - generic [ref=e101]: Assign Engineers (Hold Ctrl/Cmd to select multiple)
+                - listbox [ref=e102]:
+                  - option "saravanan ravichandran" [ref=e103]
+              - button "Allocate Job" [ref=e104] [cursor=pointer]
+          - generic [ref=e105]:
+            - heading "Job Allocations" [level=2] [ref=e107]
+            - generic [ref=e108]:
+              - generic [ref=e109]:
+                - img [ref=e110]
+                - text: Filters
+              - generic [ref=e112]:
+                - generic [ref=e113]:
+                  - generic [ref=e114]: Date Filter
+                  - combobox [ref=e115]:
+                    - option "All Dates" [selected]
+                    - option "By Month"
+                    - option "Custom Range"
+                - generic [ref=e116]:
+                  - generic [ref=e117]: Main Contractor
+                  - combobox [ref=e118]:
+                    - option "All Contractors" [selected]
+                    - option "Brocent"
+                    - option "Evernex"
+                    - option "exeo"
+                    - option "Ion"
+                    - option "Self"
+                    - option "VIVID"
+            - table [ref=e120]:
+              - rowgroup [ref=e121]:
+                - row "Ticket No. Client / Contractor Requested Time Engineers Status Actions" [ref=e122]:
+                  - columnheader "Ticket No." [ref=e123]
+                  - columnheader "Client / Contractor" [ref=e124]
+                  - columnheader "Requested Time" [ref=e125]
+                  - columnheader "Engineers" [ref=e126]
+                  - columnheader "Status" [ref=e127]
+                  - columnheader "Actions" [ref=e128]
+              - rowgroup [ref=e129]:
+                - row "2002001 ABC via exeo 6/8/2026, 5:00:00 PM saravanan ravichandran ongoing" [ref=e130]:
+                  - cell "2002001" [ref=e131]:
+                    - link "2002001" [ref=e132] [cursor=pointer]:
+                      - /url: /admin/jobs/f1a8a4a0-dba7-4a9d-b064-5eb09c5d2609
+                  - cell "ABC via exeo" [ref=e133]:
+                    - generic [ref=e134]:
+                      - img [ref=e135]
+                      - generic [ref=e138]: ABC
+                    - generic [ref=e139]: via exeo
+                  - cell "6/8/2026, 5:00:00 PM" [ref=e140]:
+                    - generic [ref=e141]:
+                      - img [ref=e142]
+                      - text: 6/8/2026, 5:00:00 PM
+                  - cell "saravanan ravichandran" [ref=e145]:
+                    - generic [ref=e146]:
+                      - img [ref=e147]
+                      - text: saravanan ravichandran
+                  - cell "ongoing" [ref=e152]
+                  - cell [ref=e153]:
+                    - button "Delete Job" [ref=e154] [cursor=pointer]:
+                      - img [ref=e155]
+  - button "Open Next.js Dev Tools" [ref=e163] [cursor=pointer]:
+    - img [ref=e164]
+  - alert [ref=e167]
+```

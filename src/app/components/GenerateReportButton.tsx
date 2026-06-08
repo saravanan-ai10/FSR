@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { FileDown, Loader2, X, CheckCircle2 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
+import { formatSGTDate, formatSGTTime } from '@/utils/timezone';
 
 export default function GenerateReportButton({ job, logs, disabled = false }: { job: any, logs: any[], disabled?: boolean }) {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -19,13 +20,12 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
 
   const formatTime = (timeStr: string) => {
     if (!timeStr) return "";
-    const date = new Date(timeStr);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    return formatSGTTime(timeStr);
   };
 
   const formatDate = (timeStr: string) => {
     if (!timeStr) return "";
-    return new Date(timeStr).toLocaleDateString();
+    return formatSGTDate(timeStr);
   };
 
   const calculateHours = (start: string, end: string) => {

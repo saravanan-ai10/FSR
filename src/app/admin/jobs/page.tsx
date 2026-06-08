@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import AddJobForm from "@/app/components/AddJobForm";
 import Link from "next/link";
 import { Clock, Users, Building, Edit2 } from "lucide-react";
+import { formatSGTDisplay } from "@/utils/timezone";
 import DeleteJobButton from "@/app/components/DeleteJobButton";
 import EditJobModal from "@/app/components/EditJobModal";
 import JobFilters from "@/app/components/JobFilters";
@@ -137,7 +138,7 @@ export default async function JobAllocation(props: { searchParams?: Promise<{ [k
                     <td style={{ padding: "1rem" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                         <Clock size={14} color="var(--text-muted)" />
-                        {new Date(job.requested_start_time).toLocaleString()}
+                        {formatSGTDisplay(job.requested_start_time)}
                       </div>
                     </td>
                     <td style={{ padding: "1rem" }}>

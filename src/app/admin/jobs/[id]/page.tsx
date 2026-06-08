@@ -10,6 +10,7 @@ import LockTicketButton from "@/app/components/LockTicketButton";
 import GenerateInvoiceButton from "@/app/components/GenerateInvoiceButton";
 import CancelTicketButton from "@/app/components/CancelTicketButton";
 import { Ban } from "lucide-react";
+import { formatSGTDisplay } from "@/utils/timezone";
 
 export default async function AdminJobDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -72,7 +73,7 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
 
   const formatTime = (timeStr: string) => {
     if (!timeStr) return "Not logged yet";
-    return new Date(timeStr).toLocaleString();
+    return formatSGTDisplay(timeStr);
   };
 
   const isFinished = job.status === 'finished' || job.status === 'completed';
@@ -129,7 +130,7 @@ export default async function AdminJobDetailsPage({ params }: { params: Promise<
                 <span style={{ color: "var(--text-muted)", fontSize: "0.875rem", display: "block" }}>Requested Start Time</span>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: "bold" }}>
                   <Calendar size={16} />
-                  {new Date(job.requested_start_time).toLocaleString()}
+                  {formatSGTDisplay(job.requested_start_time)}
                 </div>
               </div>
 

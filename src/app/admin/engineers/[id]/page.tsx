@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Clock, Building, CheckCircle, Play, User, XCircle } from "lucide-react";
+import { formatSGTDate } from "@/utils/timezone";
 
 export default async function EngineerProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -172,7 +173,7 @@ export default async function EngineerProfilePage({ params }: { params: Promise<
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
                       <Clock size={14} />
-                      {new Date(job.requested_start_time).toLocaleDateString()}
+                      {formatSGTDate(job.requested_start_time)}
                     </div>
                   </div>
                 </div>

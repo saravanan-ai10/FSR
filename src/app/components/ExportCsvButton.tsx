@@ -1,6 +1,7 @@
 'use client'
 
 import { Download } from 'lucide-react'
+import { formatSGTDate, formatSGTDisplay } from '@/utils/timezone'
 
 export default function ExportCsvButton({ data }: { data: any[] }) {
   const handleExport = () => {
@@ -11,7 +12,7 @@ export default function ExportCsvButton({ data }: { data: any[] }) {
     
     // Map data to rows
     const rows = data.map(row => [
-      new Date(row.start_from_home).toLocaleDateString(),
+      formatSGTDate(row.start_from_home),
       `#${row.ticket_number}`,
       row.status,
       `"${row.client_name}"`, // Quote strings that might have commas

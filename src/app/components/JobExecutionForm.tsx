@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { updateJobLog, saveCustomerSignoff } from '@/app/actions/execution'
+import { toSGTInputStringRounded, parseSGTInputToUTC, formatSGTDate, formatSGTDisplay } from '@/utils/timezone'
 import { Plus, Trash2, PenTool, Star, CheckCircle2, Clock, Home, Play, Square, LogOut, X, AlertTriangle } from 'lucide-react'
 import DateTimePicker from './DateTimePicker'
 
@@ -272,59 +273,15 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
   const isFinished = job.status === 'completed' || job.status === 'finished'
   const isOngoing = job.status === 'ongoing' || isFinished
 
-  // Convert UTC timestamp strings to local datetime-local format and round to nearest 15 mins
-  const toLocalISO = (dateStr: string) => {
-    if (!dateStr) return ''
-    
-    // Check if it's already a local ISO string (has T, no timezone offset/Z indicator)
-    const hasTimezone = dateStr.endsWith('Z') || dateStr.includes('+') || (dateStr.lastIndexOf('-') > 10)
-    if (dateStr.includes('T') && !hasTimezone) {
-      return dateStr.slice(0, 16)
-    }
+  // Convert UTC timestamp strings to local datetime-local format and round to nearest 15 mins (Strict SGT)
+  const toLocalISO = (dateStr: string) => toSGTInputStringRounded(dateStr)
 
-    try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return ''
-      
-      const mins = d.getMinutes()
-      const roundedMins = Math.round(mins / 15) * 15
-      d.setMinutes(roundedMins)
-      d.setSeconds(0)
-      d.setMilliseconds(0)
+  // Convert local datetime string to absolute UTC ISO string (Strict SGT)
+  const toUTCISO = (dateStr: string) => parseSGTInputToUTC(dateStr) || ''
 
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-    } catch {
-      return ''
-    }
-  }
-
-  // Convert local datetime string to absolute UTC ISO string
-  const toUTCISO = (dateStr: string) => {
-    if (!dateStr) return ''
-    try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return ''
-      return d.toISOString()
-    } catch {
-      return ''
-    }
-  }
-
-  // Capture the current time rounded to the nearest 15 minutes
+  // Capture the current time rounded to the nearest 15 minutes (Strict SGT)
   const captureRoundedNow = () => {
-    const now = new Date()
-    const mins = now.getMinutes()
-    const rounded = Math.round(mins / 15) * 15
-    now.setMinutes(rounded)
-    now.setSeconds(0)
-    now.setMilliseconds(0)
-    // Return as local ISO string (no timezone shift)
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const day = String(now.getDate()).padStart(2, '0')
-    const hour = String(now.getHours()).padStart(2, '0')
-    const minute = String(now.getMinutes()).padStart(2, '0')
-    return `${year}-${month}-${day}T${hour}:${minute}`
+    return toSGTInputStringRounded(new Date().toISOString())
   }
 
   // Capture a time field with confirmation and save immediately
@@ -482,7 +439,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
                 <input type="hidden" name={step.formName} value={toUTCISO(value)} />
                 {value ? (
                   <span style={{ fontWeight: 'bold', fontSize: '0.88rem', color: step.color, whiteSpace: 'nowrap' }}>
-                    {new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                    {formatSGTDisplay(value, { dateStyle: 'medium', timeStyle: 'short' })}
                   </span>
                 ) : step.selfCapture ? (
                   <button
@@ -591,7 +548,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
               style={{ padding: "0.25rem 0.5rem", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-color)" }}
             >
               {logs.map((l, i) => (
-                <option key={l.id} value={l.id}>Visit {logs.length - i} ({new Date(l.updated_at).toLocaleDateString()})</option>
+                <option key={l.id} value={l.id}>Visit {logs.length - i} ({formatSGTDate(l.updated_at)})</option>
               ))}
               {!currentLog?.id && job.status !== 'finished' && job.status !== 'completed' && <option value="new">New Visit (Draft)</option>}
             </select>
@@ -846,7 +803,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
                           </button>
                         )}
                         <div style={{ color: 'var(--success)', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
-                          <CheckCircle2 size={16} /> Signed on {new Date(currentLog.customer_signed_at).toLocaleDateString()}
+                          <CheckCircle2 size={16} /> Signed on {formatSGTDate(currentLog.customer_signed_at)}
                         </div>
                       </div>
                     ) : (

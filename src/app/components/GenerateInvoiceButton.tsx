@@ -6,6 +6,7 @@ import { Receipt, X, Download } from 'lucide-react'
 import html2canvas from 'html2canvas'
 import jsPDF from 'jspdf'
 import Image from 'next/image'
+import { formatSGTDate } from '@/utils/timezone'
 
 export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: any[] }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -191,8 +192,8 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
                       <h1 style={{ margin: "0 0 10px 0", fontSize: "36px", color: "#0f172a", textTransform: "uppercase" }}>INVOICE</h1>
                       <div style={{ fontSize: "14px", color: "#64748b" }}>
                         <strong>Invoice #:</strong> INV-{job.ticket_number}<br/>
-                        <strong>Date:</strong> {new Date().toLocaleDateString()}<br/>
-                        <strong>Due Date:</strong> {new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toLocaleDateString()}
+                        <strong>Date:</strong> {formatSGTDate(new Date().toISOString())}<br/>
+                        <strong>Due Date:</strong> {formatSGTDate(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString())}
                       </div>
                     </div>
                   </div>
@@ -208,7 +209,7 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
                   <div style={{ backgroundColor: "#f8fafc", padding: "15px", borderRadius: "8px", marginBottom: "30px", fontSize: "14px" }}>
                     <strong>Job Reference:</strong> Ticket #{job.ticket_number}
                     {job.contractor_ticket_number && ` (Contractor Ticket: #${job.contractor_ticket_number})`}<br/>
-                    <strong>Service Date:</strong> {new Date(job.requested_start_time).toLocaleDateString()}
+                    <strong>Service Date:</strong> {formatSGTDate(job.requested_start_time)}
                   </div>
 
                   {/* Line Items */}

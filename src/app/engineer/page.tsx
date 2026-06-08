@@ -2,6 +2,7 @@ import { Play, CheckCircle, FileText } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { formatSGTDate } from "@/utils/timezone";
 
 export default async function EngineerDashboard() {
   const supabase = await createClient();
@@ -151,7 +152,7 @@ export default async function EngineerDashboard() {
                   </span>
                 </div>
                 <div style={{ textAlign: "right", color: "var(--text-muted)", fontSize: "0.875rem" }}>
-                  <div>Date: {new Date(job.requested_start_time).toLocaleDateString()}</div>
+                  <div>Date: {formatSGTDate(job.requested_start_time)}</div>
                   <div>Client: {job.client_name || '—'}</div>
                 </div>
               </div>

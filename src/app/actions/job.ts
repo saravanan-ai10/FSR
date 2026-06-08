@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { parseSGTInputToUTC } from '@/utils/timezone'
 
 // Verify user is an owner or admin
 async function verifyAdmin() {
@@ -25,13 +26,17 @@ async function verifyAdmin() {
 
 function roundToNearest15(dateString: string): string {
   if (!dateString) return dateString
-  const date = new Date(dateString)
-  if (isNaN(date.getTime())) return dateString
-  const minutes = date.getMinutes()
+  
+  // Enforce SGT interpretation and convert to UTC
+  const isoStr = parseSGTInputToUTC(dateString)
+  if (!isoStr) return dateString
+  
+  const date = new Date(isoStr)
+  const minutes = date.getUTCMinutes()
   const rounded = Math.round(minutes / 15) * 15
-  date.setMinutes(rounded)
-  date.setSeconds(0)
-  date.setMilliseconds(0)
+  date.setUTCMinutes(rounded)
+  date.setUTCSeconds(0)
+  date.setUTCMilliseconds(0)
   return date.toISOString()
 }
 
