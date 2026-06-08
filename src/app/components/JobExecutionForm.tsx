@@ -958,7 +958,6 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
                     </div>
                   </div>
                 </>
-              )}
 
               <div>
                 <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Remarks (Optional)</label>
