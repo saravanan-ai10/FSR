@@ -77,13 +77,25 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
 
         const imgData = canvas.toDataURL('image/png');
         const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        
+        let heightLeft = pdfHeight;
+        let position = 0;
         
         if (pageAdded) {
           pdf.addPage();
         }
         
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight);
+        heightLeft -= pageHeight;
         pageAdded = true;
+
+        while (heightLeft >= 0) {
+          position = heightLeft - pdfHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight);
+          heightLeft -= pageHeight;
+        }
       }
       
       pdf.save(`Service_Report_${job.ticket_number}.pdf`);
