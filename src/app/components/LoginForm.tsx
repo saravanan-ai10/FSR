@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { login } from '@/app/actions/auth'
-import { Mail, Lock, Loader2 } from 'lucide-react'
+import { Phone, Lock, Loader2 } from 'lucide-react'
 
 export default function LoginForm() {
   const [error, setError] = useState<string | null>(null)
@@ -16,7 +16,7 @@ export default function LoginForm() {
 
     if (result?.error) {
       const msg = result.error.includes("Invalid login credentials") || result.error.includes("Invalid credentials")
-        ? "Invalid email or password. Please try again."
+        ? "Invalid mobile number or password. Please try again."
         : result.error
       setError(msg)
       setIsPending(false)
@@ -42,21 +42,21 @@ export default function LoginForm() {
         </div>
       )}
 
-      {/* Email */}
+      {/* Mobile Number */}
       <div style={{ position: "relative" }}>
-        <label htmlFor="email" style={{ marginBottom: "0.5rem" }}>Email Address</label>
+        <label htmlFor="email" style={{ marginBottom: "0.5rem" }}>Mobile Number</label>
         <div style={{ position: "relative" }}>
           <span style={{
             position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)",
             color: "var(--text-subtle)", pointerEvents: "none",
           }}>
-            <Mail size={15} />
+            <Phone size={15} />
           </span>
           <input
-            type="email"
+            type="text"
             id="email"
             name="email"
-            placeholder="you@company.com"
+            placeholder="e.g. 80575158"
             required
             disabled={isPending}
             style={{ paddingLeft: "2.5rem" }}

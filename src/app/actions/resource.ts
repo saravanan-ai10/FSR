@@ -22,7 +22,7 @@ async function verifyAccess(allowedRoles: string[]) {
 }
 
 export async function createUser(formData: FormData) {
-  const email = formData.get('email') as string
+  const mobile = formData.get('email') as string
   const password = formData.get('password') as string
   const fullName = formData.get('fullName') as string
   const role = formData.get('role') as string
@@ -37,9 +37,12 @@ export async function createUser(formData: FormData) {
 
     const adminClient = createAdminClient()
 
+    // Map raw mobile number to internal email format for Auth
+    const authEmail = mobile.includes('@') ? mobile : `${mobile}@datacenter.com`
+
     // 1. Create the user in Auth
     const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-      email,
+      email: authEmail,
       password,
       email_confirm: true,
     })
@@ -50,7 +53,7 @@ export async function createUser(formData: FormData) {
     if (authData.user) {
       const { error: profileError } = await adminClient.from('profiles').insert({
         id: authData.user.id,
-        email: email,
+        email: mobile, // Store raw mobile number
         full_name: fullName,
         nickname: formData.get('nickname') || null,
         role: role
@@ -196,10 +199,12 @@ export async function updateUser(formData: FormData) {
   const fullName = formData.get('fullName') as string
   const role = formData.get('role') as string
   const nickname = formData.get('nickname') as string
+  const mobile = formData.get('email') as string
+  const password = formData.get('password') as string
 
   try {
     const supabase = await createClient()
-    const { data: targetProfile } = await supabase.from('profiles').select('role').eq('id', userId).single()
+    const { data: targetProfile } = await supabase.from('profiles').select('role, email').eq('id', userId).single()
     if (!targetProfile) return { error: 'Target user not found' }
 
     const targetRole = targetProfile.role
@@ -216,13 +221,30 @@ export async function updateUser(formData: FormData) {
 
     const adminClient = createAdminClient()
 
+    // 1. Update DB profile
     const { error: profileError } = await adminClient.from('profiles').update({
       full_name: fullName,
       nickname: nickname,
-      role: role
+      role: role,
+      email: mobile
     }).eq('id', userId)
 
     if (profileError) return { error: profileError.message }
+
+    // 2. Update Auth record if email or password changed
+    const authUpdateData: any = {}
+    if (mobile && mobile !== targetProfile.email) {
+      authUpdateData.email = mobile.includes('@') ? mobile : `${mobile}@datacenter.com`
+      authUpdateData.email_confirm = true
+    }
+    if (password && password.trim() !== '') {
+      authUpdateData.password = password
+    }
+
+    if (Object.keys(authUpdateData).length > 0) {
+      const { error: authError } = await adminClient.auth.admin.updateUserById(userId, authUpdateData)
+      if (authError) return { error: authError.message }
+    }
 
     revalidatePath('/admin/resources')
     return { success: `Successfully updated user ${fullName}` }

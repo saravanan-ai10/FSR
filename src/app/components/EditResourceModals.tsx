@@ -66,6 +66,16 @@ export function EditUserModal({ user, isOwner }: { user: any, isOwner: boolean }
               </div>
 
               <div>
+                <label>Mobile Number</label>
+                <input type="text" name="email" required disabled={isPending} defaultValue={user.email || ''} style={{ width: '100%' }} />
+              </div>
+
+              <div>
+                <label>Password</label>
+                <input type="text" name="password" placeholder="Leave blank to keep unchanged" disabled={isPending} style={{ width: '100%' }} />
+              </div>
+
+              <div>
                 <label>Role</label>
                 <select name="role" required disabled={isPending || user.role === 'owner'} defaultValue={user.role} style={{ width: '100%' }}>
                   <option value="intern">Intern</option>

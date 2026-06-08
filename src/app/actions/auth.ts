@@ -5,11 +5,16 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 
 export async function login(formData: FormData) {
-  const email = formData.get('email') as string
+  let email = formData.get('email') as string
   const password = formData.get('password') as string
 
   if (!email || !password) {
-    return { error: 'Email and password are required' }
+    return { error: 'Mobile number and password are required' }
+  }
+
+  // Map raw mobile number to internal auth email
+  if (!email.includes('@')) {
+    email = `${email}@datacenter.com`
   }
 
   const supabase = await createClient()

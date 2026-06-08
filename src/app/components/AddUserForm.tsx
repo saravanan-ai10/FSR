@@ -43,12 +43,12 @@ export default function AddUserForm({ isOwner }: { isOwner: boolean }) {
       </div>
 
       <div>
-        <label>Email Address</label>
-        <input type="email" name="email" required disabled={isPending} />
+        <label>Mobile Number</label>
+        <input type="text" name="email" placeholder="e.g. 80575158" required disabled={isPending} />
       </div>
 
       <div>
-        <label>Temporary Password</label>
+        <label>Password</label>
         <input type="text" name="password" required disabled={isPending} />
       </div>
 

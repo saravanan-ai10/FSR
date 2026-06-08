@@ -62,7 +62,7 @@ export default async function ResourceMaster() {
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border-color)" }}>
                     <th style={{ padding: "1rem" }}>Name</th>
-                    <th style={{ padding: "1rem" }}>Email</th>
+                    <th style={{ padding: "1rem" }}>Mobile Number</th>
                     <th style={{ padding: "1rem" }}>Role</th>
                     <th style={{ padding: "1rem" }}>Actions</th>
                   </tr>
