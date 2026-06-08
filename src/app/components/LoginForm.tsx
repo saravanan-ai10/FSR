@@ -56,7 +56,7 @@ export default function LoginForm() {
             type="text"
             id="email"
             name="email"
-            placeholder="e.g. 80575158"
+            placeholder="Enter your mobile number"
             required
             disabled={isPending}
             style={{ paddingLeft: "2.5rem" }}
