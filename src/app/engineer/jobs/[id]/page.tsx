@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArrowLeft, Clock, Building, Calendar, ShieldCheck } from "lucide-react";
 import JobExecutionForm from "@/app/components/JobExecutionForm";
 import GenerateReportButton from "@/app/components/GenerateReportButton";
-import SiteStatusButtons from "@/app/components/SiteStatusButtons";
 
 export default async function JobExecutionPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -104,6 +103,16 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
 
   const isFinished = job.status === "completed" || job.status === "finished" || job.status === "ongoing";
 
+  const isAllFilled = allLogs && allLogs.length > 0 && allLogs.every((log: any) => 
+    log.start_from_home && 
+    log.onsite_arrival && 
+    log.activity_start && 
+    log.activity_end && 
+    log.onsite_depart && 
+    log.end_reached_home && 
+    log.summary
+  );
+
   return (
     <div style={{ paddingBottom: "4rem" }}>
       <header className="responsive-header">
@@ -166,16 +175,7 @@ export default async function JobExecutionPage({ params }: { params: Promise<{ i
             </div>
             
             {isFinished && (
-              <GenerateReportButton job={job} logs={allLogs || []} />
-            )}
-
-            {job.status !== 'completed' && (
-              <div style={{ marginTop: '1rem' }}>
-                <SiteStatusButtons
-                  jobId={job.id}
-                  currentStatus={engineerProfile?.active_job_id === job.id ? engineerProfile?.engineer_status : 'free'}
-                />
-              </div>
+              <GenerateReportButton job={job} logs={allLogs || []} disabled={!isAllFilled} />
             )}
           </div>
         </div>

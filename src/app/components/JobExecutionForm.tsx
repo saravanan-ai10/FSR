@@ -2,12 +2,13 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { updateJobLog, saveCustomerSignoff } from '@/app/actions/execution'
-import { Plus, Trash2, PenTool, Star, CheckCircle2, Clock, Home, Play, Square, LogOut } from 'lucide-react'
+import { Plus, Trash2, PenTool, Star, CheckCircle2, Clock, Home, Play, Square, LogOut, X, AlertTriangle } from 'lucide-react'
 import DateTimePicker from './DateTimePicker'
 
 export default function JobExecutionForm({ job, logs, userRole }: { job: any, logs: any[], userRole?: string }) {
   const [currentLog, setCurrentLog] = useState<any>(logs?.[0] || null)
   const [isEditing, setIsEditing] = useState<boolean>(!logs?.[0]?.id)
+  const [activeTab, setActiveTab] = useState<'time' | 'report'>('time')
   const [formKey, setFormKey] = useState<number>(0)
   const [prevLogs, setPrevLogs] = useState<any[]>(logs)
   
@@ -17,6 +18,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
   const [success, setSuccess] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [justSavedLogId, setJustSavedLogId] = useState<string | null>(null)
+  const [confirmingField, setConfirmingField] = useState<string | null>(null)
   
   const [parts, setParts] = useState<{ part_name?: string, installed_serial: string, removed_serial: string }[]>(
     currentLog?.parts_used || []
@@ -30,6 +32,11 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
   const [rating, setRating] = useState<number>(job.customer_rating || 5)
   const [remarks, setRemarks] = useState(job.customer_remarks || '')
   
+  const feCanvasRef = useRef<HTMLCanvasElement>(null)
+  const [hasNewFeSignature, setHasNewFeSignature] = useState(false)
+  const isFeDrawing = useRef(false)
+  const lastFePos = useRef({ x: 0, y: 0 })
+  
   const isDrawing = useRef(false)
   const lastPos = useRef({ x: 0, y: 0 })
   
@@ -38,11 +45,21 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.fillStyle = "white"
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+    if (canvas) {
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = "white"
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+      }
+    }
+    const feCanvas = feCanvasRef.current
+    if (feCanvas) {
+      const feCtx = feCanvas.getContext('2d')
+      if (feCtx) {
+        feCtx.fillStyle = "white"
+        feCtx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+      }
+    }
   }, [job.status, isFollowUp])
 
   // Synchronously adjust currentLog state when logs prop changes (e.g. after database updates / page revalidations)
@@ -55,7 +72,10 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
       const updatedLog = logs.find((l: any) => l.id === justSavedLogId)
       if (updatedLog) {
         setCurrentLog(updatedLog)
-        setParts(updatedLog.parts_used || [])
+        // Never wipe out parts if user is actively drafting them in edit mode
+        if (!isEditing) {
+          setParts(updatedLog.parts_used || [])
+        }
         setJustSavedLogId(null)
       }
     } else if (!currentLog?.id) {
@@ -80,32 +100,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
   }
 
 
-  useEffect(() => {
-    const handleReachedSite = (e: Event) => {
-      const customEvent = e as CustomEvent<{ timestamp: string }>
-      const time = customEvent.detail.timestamp
-      setCurrentLog((prev: any) => ({
-        ...(prev || {}),
-        onsite_arrival: time
-      }))
-    }
 
-    const handleLeftSite = (e: Event) => {
-      const customEvent = e as CustomEvent<{ timestamp: string }>
-      const time = customEvent.detail.timestamp
-      setCurrentLog((prev: any) => ({
-        ...(prev || {}),
-        onsite_depart: time
-      }))
-    }
-
-    window.addEventListener('engineer-reached-site', handleReachedSite)
-    window.addEventListener('engineer-left-site', handleLeftSite)
-    return () => {
-      window.removeEventListener('engineer-reached-site', handleReachedSite)
-      window.removeEventListener('engineer-left-site', handleLeftSite)
-    }
-  }, [])
 
   const handleCancel = () => {
     setIsEditing(false)
@@ -116,7 +111,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
   }
 
   const getPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current
+    const canvas = e.currentTarget
     if (!canvas) return { x: 0, y: 0 }
     
     const rect = canvas.getBoundingClientRect()
@@ -195,6 +190,62 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     setHasNewSignature(false)
   }
 
+  const startFeDrawing = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault()
+    const canvas = feCanvasRef.current
+    if (!canvas) return
+    canvas.setPointerCapture(e.pointerId)
+    isFeDrawing.current = true
+    setHasNewFeSignature(true)
+    const pos = getPos(e)
+    lastFePos.current = pos
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 18
+      ctx.fillStyle = '#000000'
+      ctx.beginPath()
+      ctx.arc(pos.x, pos.y, ctx.lineWidth / 2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  const drawFe = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault()
+    if (!isFeDrawing.current) return
+    const canvas = feCanvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+    const pos = getPos(e)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 18
+    ctx.strokeStyle = '#000000'
+    ctx.beginPath()
+    ctx.moveTo(lastFePos.current.x, lastFePos.current.y)
+    ctx.lineTo(pos.x, pos.y)
+    ctx.stroke()
+    lastFePos.current = pos
+  }
+
+  const stopFeDrawing = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault()
+    if (!isFeDrawing.current) return
+    isFeDrawing.current = false
+    const canvas = feCanvasRef.current
+    if (canvas) canvas.releasePointerCapture(e.pointerId)
+  }
+
+  const clearFeCanvas = () => {
+    const canvas = feCanvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+    ctx.fillStyle = "white"
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+    setHasNewFeSignature(false)
+  }
+
   const addPart = () => {
     setParts([...parts, { part_name: '', installed_serial: '', removed_serial: '' }])
   }
@@ -258,23 +309,57 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     return `${year}-${month}-${day}T${hour}:${minute}`
   }
 
-  // Capture a time field with confirmation
-  const captureTimeField = (field: string, label: string) => {
-    if (!window.confirm(`Capture current time for "${label}"? This will be rounded to the nearest 15 minutes.`)) return
+  // Capture a time field with confirmation and save immediately
+  const handleConfirmCapture = async (field: string, label: string) => {
     const time = captureRoundedNow()
+    
+    // Optimistically update local state
     setCurrentLog((prev: any) => ({
       ...(prev || {}),
       [field]: time
     }))
+
+    // Construct FormData to save immediately
+    const formData = new FormData()
+    formData.append('jobId', job.id)
+    if (currentLog?.id) formData.append('logId', currentLog.id)
+    
+    // Append all times including the newly captured one
+    timeSteps.forEach(t => {
+      const v = t.key === field ? time : currentLog?.[t.key]
+      if (v) formData.append(t.formName, toLocalISO(v))
+    })
+    
+    // Intentionally omit partsUsed, summary, and status here!
+    // This ensures clicking "Capture Now" ONLY saves the times,
+    // without wiping out your unsaved draft parts/summary,
+    // and without prematurely marking the job as finished.
+    
+    setIsPending(true)
+    setError(null)
+    setSuccess(null)
+    
+    const result = await updateJobLog(formData)
+    setIsPending(false)
+    setConfirmingField(null)
+    
+    if (result?.error) {
+      setError(result.error)
+    } else if (result?.success) {
+      setSuccess(`Time for ${label} captured and saved successfully!`)
+      if (result.logId) setJustSavedLogId(result.logId)
+      // We explicitly DO NOT call setIsEditing(false) here,
+      // so if you were editing parts/summary on the other tab, you stay in edit mode!
+    }
   }
 
   // Time tracking steps configuration
   const timeSteps = [
     { key: 'start_from_home', formName: 'startHome', label: 'Start from Home', icon: Home, color: '#6366f1', selfCapture: true },
-    { key: 'onsite_arrival', formName: 'onsiteArrival', label: 'Onsite Arrival', icon: Clock, color: '#10b981', selfCapture: false, hint: 'Via "Reached Site" button' },
+    { key: 'onsite_arrival', formName: 'onsiteArrival', label: 'Onsite Arrival', icon: Clock, color: '#10b981', selfCapture: true },
     { key: 'activity_start', formName: 'activityStart', label: 'Activity Start', icon: Play, color: '#f59e0b', selfCapture: true },
     { key: 'activity_end', formName: 'activityEnd', label: 'Activity End', icon: Square, color: '#ef4444', selfCapture: true },
-    { key: 'onsite_depart', formName: 'onsiteDepart', label: 'Site Departure', icon: LogOut, color: '#ec4899', selfCapture: false, hint: 'Via "Leaving Site" button' },
+    { key: 'onsite_depart', formName: 'onsiteDepart', label: 'Site Departure', icon: LogOut, color: '#ec4899', selfCapture: true },
     { key: 'end_reached_home', formName: 'endHome', label: 'Reached Home', icon: Home, color: '#8b5cf6', selfCapture: true },
   ]
 
@@ -284,8 +369,15 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     setSuccess(null)
     
     const currentStatus = formData.get('status') as string;
+
     if (currentStatus === 'finished' && !hasNewSignature && !job.customer_signature) {
       setError("A customer signature is required to close the ticket.")
+      setIsPending(false)
+      return
+    }
+    
+    if (currentStatus === 'finished' && !hasNewFeSignature && !job.engineer_signature) {
+      setError("An engineer signature is required to close the ticket.")
       setIsPending(false)
       return
     }
@@ -295,12 +387,11 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     
     // Process signature if it's finished and we have a new signature
     let sigResult = null;
-    if ((currentStatus === 'finished' || currentStatus === 'completed') && hasNewSignature && canvasRef.current) {
-      const signatureDataUrl = canvasRef.current.toDataURL('image/png')
-      sigResult = await saveCustomerSignoff(job.id, signatureDataUrl, rating, remarks)
-    } else if ((currentStatus === 'finished' || currentStatus === 'completed') && job.customer_signature) {
-      // Just update rating/remarks if they changed it
-      sigResult = await saveCustomerSignoff(job.id, job.customer_signature, rating, remarks)
+    const feSignatureDataUrl = hasNewFeSignature && feCanvasRef.current ? feCanvasRef.current.toDataURL('image/png') : job.engineer_signature;
+    const custSignatureDataUrl = hasNewSignature && canvasRef.current ? canvasRef.current.toDataURL('image/png') : job.customer_signature;
+
+    if (currentStatus === 'finished' || currentStatus === 'completed') {
+      sigResult = await saveCustomerSignoff(job.id, custSignatureDataUrl, rating, remarks, feSignatureDataUrl)
     }
     
     if (result?.error) {
@@ -314,6 +405,142 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
     }
     
     setIsPending(false)
+  }
+
+  const renderTimeStep = (step: any, idx: number, arr: any[], offset: number = 0) => {
+    const globalIdx = offset + idx
+    const value = currentLog?.[step.key] || ''
+    
+    // Strict sequence: ALL previous steps in the entire timeSteps array must be filled
+    const isAllPreviousFilled = timeSteps.slice(0, globalIdx).every(s => !!currentLog?.[s.key])
+    const canCapture = isAllPreviousFilled && !value && step.selfCapture
+    const StepIcon = step.icon
+
+    return (
+      <div key={step.key} style={{
+        borderBottom: idx < arr.length - 1 ? '1px solid var(--border-color)' : 'none',
+      }}>
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '0.75rem 1rem',
+          backgroundColor: value ? `${step.color}08` : 'transparent',
+          gap: '0.75rem',
+        }}>
+          {/* Left: Step number + icon + label */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: '1 1 auto' }}>
+            <div style={{
+              width: '26px', height: '26px', borderRadius: '50%', flexShrink: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              backgroundColor: value ? step.color : 'var(--border-color)',
+              color: value ? '#fff' : 'var(--text-muted)',
+              fontSize: '0.7rem', fontWeight: 'bold',
+            }}>
+              {value ? <CheckCircle2 size={14} /> : globalIdx + 1}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-main)' }}>{step.label}</span>
+              {!step.selfCapture && !value && (
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>{step.hint}</span>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Value or Capture button or Admin editor */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+            {canEditArrivalDepart && isEditing ? (
+              <>
+                <input type="hidden" name={step.formName} value={toLocalISO(value)} />
+                <DateTimePicker name={`${step.formName}_edit`} defaultValue={toLocalISO(value)} disabled={isPending} onChange={(v: string) => {
+                  setCurrentLog((prev: any) => ({ ...(prev || {}), [step.key]: v }))
+                }} />
+              </>
+            ) : (
+              <>
+                <input type="hidden" name={step.formName} value={toLocalISO(value)} />
+                {value ? (
+                  <span style={{ fontWeight: 'bold', fontSize: '0.88rem', color: step.color, whiteSpace: 'nowrap' }}>
+                    {new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                  </span>
+                ) : step.selfCapture ? (
+                  <button
+                    type="button"
+                    disabled={isPending || !canCapture || confirmingField !== null}
+                    onClick={() => setConfirmingField(step.key)}
+                    style={{
+                      padding: '0.35rem 0.75rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid ' + (canCapture ? step.color : 'var(--border-color)'),
+                      backgroundColor: canCapture ? step.color : 'transparent',
+                      color: canCapture ? '#fff' : 'var(--text-muted)',
+                      fontSize: '0.75rem',
+                      fontWeight: '600',
+                      cursor: canCapture ? 'pointer' : 'not-allowed',
+                      display: 'flex', alignItems: 'center', gap: '0.35rem',
+                      opacity: canCapture ? 1 : 0.5,
+                      transition: 'all 0.2s ease',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <StepIcon size={13} /> Capture Now
+                  </button>
+                ) : (
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Inline confirmation block */}
+        {confirmingField === step.key && (
+          <div style={{
+            padding: '1rem',
+            backgroundColor: `${step.color}0d`,
+            borderTop: '1px solid var(--border-color)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: step.color, fontWeight: 'bold', fontSize: '0.85rem' }}>
+              <AlertTriangle size={15} />
+              Confirm Time Capture
+            </div>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 1rem 0', lineHeight: '1.4' }}>
+              Are you sure you want to capture the current time for <strong>{step.label}</strong>? This will be rounded to the nearest 15 minutes and saved immediately.
+            </p>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={() => setConfirmingField(null)}
+                className="btn btn-outline"
+                disabled={isPending}
+                style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.8rem', padding: '0.4rem' }}
+              >
+                <X size={13} /> Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConfirmCapture(step.key, step.label)}
+                disabled={isPending}
+                className="btn"
+                style={{
+                  flex: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  fontSize: '0.8rem',
+                  padding: '0.4rem',
+                  backgroundColor: step.color,
+                  color: '#fff',
+                  border: 'none',
+                  fontWeight: 'bold'
+                }}
+              >
+                {isPending ? 'Saving...' : <><CheckCircle2 size={13} /> Yes, Capture Time</>}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -343,10 +570,10 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
               {logs.map((l, i) => (
                 <option key={l.id} value={l.id}>Visit {logs.length - i} ({new Date(l.updated_at).toLocaleDateString()})</option>
               ))}
-              {!currentLog?.id && <option value="new">New Visit (Draft)</option>}
+              {!currentLog?.id && job.status !== 'finished' && job.status !== 'completed' && <option value="new">New Visit (Draft)</option>}
             </select>
             
-            {currentLog?.id && (
+            {currentLog?.id && job.status !== 'finished' && job.status !== 'completed' && (
               <button 
                 type="button" 
                 onClick={() => {
@@ -369,107 +596,67 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
         {error && <div style={{ color: "var(--danger)", padding: "1rem", backgroundColor: "var(--danger-bg)", borderRadius: "var(--radius-md)" }}>{error}</div>}
         {success && <div style={{ color: "var(--success)", padding: "1rem", backgroundColor: "rgba(16, 185, 129, 0.1)", borderRadius: "var(--radius-md)" }}>{success}</div>}
 
+        {/* Tab Navigation */}
+        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', marginBottom: '0.5rem', marginTop: '-0.5rem' }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab('time')}
+            style={{
+              padding: '0.75rem 1.5rem',
+              fontWeight: 'bold',
+              borderBottom: activeTab === 'time' ? '2px solid var(--primary)' : '2px solid transparent',
+              color: activeTab === 'time' ? 'var(--primary)' : 'var(--text-muted)',
+              backgroundColor: 'transparent',
+              borderTop: 'none', borderLeft: 'none', borderRight: 'none',
+              cursor: 'pointer',
+              outline: 'none',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            Time Tracking
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('report')}
+            style={{
+              padding: '0.75rem 1.5rem',
+              fontWeight: 'bold',
+              borderBottom: activeTab === 'report' ? '2px solid var(--primary)' : '2px solid transparent',
+              color: activeTab === 'report' ? 'var(--primary)' : 'var(--text-muted)',
+              backgroundColor: 'transparent',
+              borderTop: 'none', borderLeft: 'none', borderRight: 'none',
+              cursor: 'pointer',
+              outline: 'none',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            Activity Report
+          </button>
+        </div>
+
         <input type="hidden" name="jobId" value={job.id} />
         {currentLog?.id && <input type="hidden" name="logId" value={currentLog.id} />}
         <input type="hidden" name="partsUsed" value={JSON.stringify(parts)} />
         <input type="hidden" name="status" value={isFollowUp ? 'ongoing' : 'finished'} />
 
-        {/* Time Tracking — Sequential Button-Captured Rows */}
-        <div style={{
-          border: '1px solid var(--border-color)',
-          borderRadius: 'var(--radius-md)',
-          overflow: 'hidden',
-          backgroundColor: 'var(--bg-main)',
-        }}>
-          <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Clock size={16} color="var(--primary)" />
-            <span style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Time Tracking</span>
+        {activeTab === 'time' && (
+          <div style={{
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            overflow: 'hidden',
+            backgroundColor: 'var(--bg-main)',
+          }}>
+            <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Clock size={16} color="var(--primary)" />
+              <span style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Sequential Time Tracking</span>
+            </div>
+
+            {timeSteps.map((step, idx, arr) => renderTimeStep(step, idx, arr, 0))}
           </div>
+        )}
 
-          {timeSteps.map((step, idx) => {
-            const value = currentLog?.[step.key] || ''
-            const prevStep = idx > 0 ? timeSteps[idx - 1] : null
-            const prevValue = prevStep ? (currentLog?.[prevStep.key] || '') : 'ok'
-            const canCapture = !!prevValue && !value && step.selfCapture
-            const StepIcon = step.icon
-
-            return (
-              <div key={step.key} style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '0.75rem 1rem',
-                borderBottom: idx < timeSteps.length - 1 ? '1px solid var(--border-color)' : 'none',
-                backgroundColor: value ? `${step.color}08` : 'transparent',
-                gap: '0.75rem',
-              }}>
-                {/* Left: Step number + icon + label */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: '1 1 auto' }}>
-                  <div style={{
-                    width: '26px', height: '26px', borderRadius: '50%', flexShrink: 0,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: value ? step.color : 'var(--border-color)',
-                    color: value ? '#fff' : 'var(--text-muted)',
-                    fontSize: '0.7rem', fontWeight: 'bold',
-                  }}>
-                    {value ? <CheckCircle2 size={14} /> : idx + 1}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-main)' }}>{step.label}</span>
-                    {!step.selfCapture && !value && (
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>{step.hint}</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Right: Value or Capture button or Admin editor */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                  {canEditArrivalDepart && isEditing ? (
-                    <>
-                      <input type="hidden" name={step.formName} value={toLocalISO(value)} />
-                      <DateTimePicker name={`${step.formName}_edit`} defaultValue={toLocalISO(value)} disabled={isPending} onChange={(v: string) => {
-                        setCurrentLog((prev: any) => ({ ...(prev || {}), [step.key]: v }))
-                      }} />
-                    </>
-                  ) : (
-                    <>
-                      <input type="hidden" name={step.formName} value={toLocalISO(value)} />
-                      {value ? (
-                        <span style={{ fontWeight: 'bold', fontSize: '0.88rem', color: step.color, whiteSpace: 'nowrap' }}>
-                          {new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                        </span>
-                      ) : step.selfCapture ? (
-                        <button
-                          type="button"
-                          disabled={isPending || !canCapture}
-                          onClick={() => captureTimeField(step.key, step.label)}
-                          style={{
-                            padding: '0.35rem 0.75rem',
-                            borderRadius: 'var(--radius-sm)',
-                            border: '1px solid ' + (canCapture ? step.color : 'var(--border-color)'),
-                            backgroundColor: canCapture ? step.color : 'transparent',
-                            color: canCapture ? '#fff' : 'var(--text-muted)',
-                            fontSize: '0.75rem',
-                            fontWeight: '600',
-                            cursor: canCapture ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', gap: '0.35rem',
-                            opacity: canCapture ? 1 : 0.5,
-                            transition: 'all 0.2s ease',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          <StepIcon size={13} /> Capture Now
-                        </button>
-                      ) : (
-                        <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
+        {activeTab === 'report' && (
+          <div className="responsive-form-grid" style={{ gap: "1.5rem" }}>
 
         {/* Parts */}
         <div style={{ gridColumn: "1 / -1" }}>
@@ -557,7 +744,7 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
         <div style={{ gridColumn: "1 / -1", backgroundColor: "var(--bg-main)", padding: "1.5rem", borderRadius: "var(--radius-md)", border: "1px solid var(--border-color)", marginTop: "1rem" }}>
           <h3 style={{ margin: "0 0 1rem 0", color: "var(--primary)" }}>Job Conclusion & Sign-off</h3>
           
-          <div style={{ display: "grid", gap: "1.5rem" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
             
             <div style={{ padding: '1rem', backgroundColor: 'white', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
               <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.75rem', color: 'var(--text-main)' }}>Ticket Status (After today&apos;s visit):</label>
@@ -675,6 +862,60 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
                       </div>
                     )}
                   </div>
+                  
+                  <div>
+                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Engineer Signature</label>
+                    {job.engineer_signature && !hasNewFeSignature ? (
+                      <div style={{ position: 'relative', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '1rem', backgroundColor: 'white', textAlign: 'center' }}>
+                        <img src={job.engineer_signature} alt="Engineer Signature" style={{ maxHeight: '120px' }} />
+                        {isEditing && (
+                          <button 
+                            type="button"
+                            onClick={() => setHasNewFeSignature(true)}
+                            className="btn btn-outline btn-sm"
+                            style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
+                          >
+                            Resign
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ 
+                        border: '2px dashed var(--border-color)', 
+                        borderRadius: 'var(--radius-md)',
+                        overflow: 'hidden',
+                        backgroundColor: 'white',
+                        position: 'relative'
+                      }}>
+                        <canvas
+                          ref={feCanvasRef}
+                          width={1200}
+                          height={400}
+                          style={{ width: '100%', height: '200px', cursor: isEditing ? 'pointer' : 'not-allowed', touchAction: 'none' }}
+                          onPointerDown={isEditing ? startFeDrawing : undefined}
+                          onPointerMove={isEditing ? drawFe : undefined}
+                          onPointerUp={isEditing ? stopFeDrawing : undefined}
+                          onPointerCancel={isEditing ? stopFeDrawing : undefined}
+                          onPointerLeave={isEditing ? stopFeDrawing : undefined}
+                        />
+                        {isEditing && (
+                          <button 
+                            type="button"
+                            onClick={clearFeCanvas}
+                            style={{ 
+                              position: 'absolute', top: '10px', right: '10px', 
+                              background: 'white', border: '1px solid #ccc', borderRadius: '4px',
+                              padding: '4px 8px', fontSize: '12px', cursor: 'pointer',
+                              display: 'flex', alignItems: 'center', gap: '4px'
+                            }}
+                          >
+                            <PenTool size={14} /> Clear
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <div>
                     <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Service Rating</label>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -709,38 +950,33 @@ export default function JobExecutionForm({ job, logs, userRole }: { job: any, lo
           </div>
         </div>
       </div>
+      )}
 
-      <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-        {!isEditing ? (
-          <button 
-            type="button" 
-            onClick={() => { setIsEditing(true); setError(null); setSuccess(null); }} 
-            className="btn btn-primary" 
-            disabled={isPending}
-            style={{ width: '100%' }}
-          >
-            Edit Details
-          </button>
-        ) : (
-          <>
-            <button type="submit" className="btn btn-primary" disabled={isPending} style={{ flex: 2 }}>
-              {isPending ? 'Saving...' : 'Save Details'}
+      {activeTab === 'report' && (
+        <>
+          {!isEditing ? (
+            <button 
+              type="button" 
+              onClick={() => { setIsEditing(true); setError(null); setSuccess(null); }} 
+              className="btn btn-primary" 
+              disabled={isPending}
+              style={{ width: '100%', marginTop: '1rem' }}
+            >
+              Edit Details
             </button>
-            {currentLog?.id && (
-              <button 
-                type="button" 
-                onClick={handleCancel} 
-                className="btn btn-outline" 
-                disabled={isPending}
-                style={{ flex: 1 }}
-              >
+          ) : (
+            <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+              <button type="submit" disabled={isPending} className="btn btn-primary" style={{ flex: 1 }}>
+                {isPending ? 'Saving...' : 'Save Details'}
+              </button>
+              <button type="button" onClick={handleCancel} disabled={isPending} className="btn btn-outline" style={{ flex: 1 }}>
                 Cancel
               </button>
-            )}
-          </>
-        )}
-      </div>
-      </form>
+            </div>
+          )}
+        </>
+      )}
+    </form>
     </div>
   )
 }

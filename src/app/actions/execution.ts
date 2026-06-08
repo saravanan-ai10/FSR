@@ -98,8 +98,8 @@ export async function updateJobLog(formData: FormData) {
     if (endHome) logData.end_reached_home = roundToNearest15(endHome)
     
     // Add new fields to the individual log
-    if (summary) logData.summary = summary
-    if (partsUsed) {
+    if (summary !== null) logData.summary = summary
+    if (partsUsed !== null) {
       try {
         logData.parts_used = JSON.parse(partsUsed)
       } catch (e) {
@@ -107,11 +107,31 @@ export async function updateJobLog(formData: FormData) {
       }
     }
     let finalLogId = logId
-    if (logId) {
+
+    if (!finalLogId) {
+      // Find the most recent log for this job and engineer to prevent duplicate logs on rapid clicks
+      const { data: latestLogs } = await adminSupabase
+        .from('job_logs')
+        .select('id, onsite_depart, end_reached_home')
+        .eq('job_id', jobId)
+        .eq('engineer_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+
+      if (latestLogs && latestLogs.length > 0) {
+        const latestLog = latestLogs[0]
+        const isCompleted = latestLog.onsite_depart || latestLog.end_reached_home
+        if (!isCompleted) {
+          finalLogId = latestLog.id
+        }
+      }
+    }
+
+    if (finalLogId) {
       let query = adminSupabase
         .from('job_logs')
         .update(logData)
-        .eq('id', logId)
+        .eq('id', finalLogId)
 
       if (!isAdmin) {
         query = query.eq('engineer_id', user.id) // Ensure engineers only update their own logs
@@ -147,6 +167,21 @@ export async function updateJobLog(formData: FormData) {
       if (jobUpdateError) throw jobUpdateError
     }
 
+    // Update global engineer status if they have arrived or departed
+    if (onsiteDepart) {
+      await adminSupabase.from('profiles').update({
+        engineer_status: 'free',
+        active_job_id: null,
+        status_updated_at: new Date().toISOString()
+      }).eq('id', user.id)
+    } else if (onsiteArrival && status !== 'finished' && status !== 'completed') {
+      await adminSupabase.from('profiles').update({
+        engineer_status: 'onsite',
+        active_job_id: jobId,
+        status_updated_at: new Date().toISOString()
+      }).eq('id', user.id)
+    }
+
     if (status === 'finished') {
       const { data: allocations } = await supabase
         .from('job_allocations')
@@ -175,7 +210,8 @@ export async function saveCustomerSignoff(
   jobId: string, 
   signatureDataUrl: string, 
   rating: number, 
-  remarks: string
+  remarks: string,
+  feSignatureDataUrl?: string
 ) {
   try {
     const { supabase, adminSupabase, user, role } = await verifyEngineer()
@@ -203,17 +239,23 @@ export async function saveCustomerSignoff(
     if (!job || job.status === 'completed') {
       throw new Error("Forbidden: Cannot sign off a locked/completed job.")
     }
-    if (job.customer_signature) {
-      throw new Error("A signature already exists for this job.")
+    if (job.customer_signature && !feSignatureDataUrl) {
+      // If we are just updating rating, allow it
+      // throw new Error("A signature already exists for this job.")
     }
+    const updatePayload: any = {
+      customer_signature: signatureDataUrl,
+      customer_rating: rating,
+      customer_remarks: remarks,
+      customer_signed_at: new Date().toISOString()
+    }
+    if (feSignatureDataUrl) {
+      updatePayload.engineer_signature = feSignatureDataUrl
+    }
+    
     const { error } = await adminSupabase
       .from('jobs')
-      .update({
-        customer_signature: signatureDataUrl,
-        customer_rating: rating,
-        customer_remarks: remarks,
-        customer_signed_at: new Date().toISOString()
-      })
+      .update(updatePayload)
       .eq('id', jobId)
 
     if (error) throw error

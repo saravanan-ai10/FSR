@@ -6,7 +6,7 @@ import { FileDown, Loader2, X, CheckCircle2 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 
-export default function GenerateReportButton({ job, logs }: { job: any, logs: any[] }) {
+export default function GenerateReportButton({ job, logs, disabled = false }: { job: any, logs: any[], disabled?: boolean }) {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -108,11 +108,17 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
   const engineerNames = Array.from(new Set(logs.map((log: any) => log.engineer?.full_name).filter(Boolean))).join(", ") || 'N/A';
 
   return (
-    <>
+    <div style={{ marginTop: "1.5rem" }}>
+      {disabled && (
+        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '0.5rem', fontStyle: 'italic' }}>
+          * Report generation will be unlocked once all times and the activity summary are completely filled.
+        </div>
+      )}
       <button 
         onClick={() => setIsPreviewOpen(true)} 
+        disabled={disabled}
         className="btn btn-primary"
-        style={{ width: "100%", marginTop: "1.5rem", display: "flex", justifyContent: "center", gap: "0.5rem" }}
+        style={{ width: "100%", display: "flex", justifyContent: "center", gap: "0.5rem", opacity: disabled ? 0.5 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}
       >
         <FileDown size={18} /> Generate Service Report
       </button>
@@ -242,20 +248,26 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
                         <thead>
                           <tr style={{ backgroundColor: '#f3f4f6' }}>
                             <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Engineer</th>
-                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Date attended</th>
-                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Start Time</th>
-                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>End Time</th>
-                            <th style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>Duration</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Date</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Start Home</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Reached Site</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Activity Start</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Activity End</th>
+                            <th style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Leaving Site</th>
+                            <th style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'left' }}>Reached Home</th>
                           </tr>
                         </thead>
                         <tbody>
                           {logs.map((log, index) => (
                             <tr key={index}>
                               <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{log.engineer?.full_name}</td>
-                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatDate(log.activity_start)}</td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatDate(log.activity_start || log.updated_at)}</td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.start_from_home)}</td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.onsite_arrival)}</td>
                               <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_start)}</td>
                               <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.activity_end)}</td>
-                              <td style={{ borderBottom: '1px solid black', padding: '5px', textAlign: 'center' }}>{calculateHours(log.activity_start, log.activity_end)}</td>
+                              <td style={{ borderRight: '1px solid black', borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.onsite_depart)}</td>
+                              <td style={{ borderBottom: '1px solid black', padding: '5px' }}>{formatTime(log.end_reached_home)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -315,7 +327,22 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '30px' }}>
                         <div>
                           <div style={{ borderBottom: '1px solid black', paddingBottom: '5px' }}><strong>Engineer Name(s):</strong> {engineerNames}</div>
-                          <div style={{ marginTop: '5px' }}><strong>Date:</strong> {formatDate(job.updated_at)}</div>
+                          <div style={{ marginTop: '5px', marginBottom: '15px' }}><strong>Date:</strong> {formatDate(job.updated_at)}</div>
+                          
+                          <div style={{ textAlign: 'center' }}>
+                            {!job.engineer_signature ? (
+                              <div style={{ height: '80px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '1px dashed #999', color: '#666', fontStyle: 'italic', paddingBottom: '10px' }}>
+                                Not signed by engineer
+                              </div>
+                            ) : (
+                              <>
+                                <div style={{ borderBottom: '1px solid black', height: '80px', position: 'relative' }}>
+                                  <img src={job.engineer_signature} style={{ height: '70px', position: 'absolute', bottom: '2px', left: '50%', transform: 'translateX(-50%)' }} />
+                                </div>
+                                <div style={{ marginTop: '5px' }}><strong>Engineer Signature</strong></div>
+                              </>
+                            )}
+                          </div>
                         </div>
                         <div style={{ textAlign: 'center' }}>
                           {!job.customer_signature ? (
@@ -344,6 +371,6 @@ export default function GenerateReportButton({ job, logs }: { job: any, logs: an
         </div>,
         document.body
       )}
-    </>
+    </div>
   );
 }
