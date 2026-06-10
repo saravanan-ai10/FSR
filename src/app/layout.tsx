@@ -16,8 +16,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "ERP - Powered by Rapid Systemz",
-  description: "Field Service Management platform powered by rapid systemz",
+  title: "FSR powered by The Intellect",
+  description: "Field Service Management platform powered by The Intellect",
 };
 
 export default function RootLayout({

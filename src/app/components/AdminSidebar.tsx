@@ -38,7 +38,7 @@ export default function AdminSidebar() {
       {/* ── Mobile topbar ── */}
       <div className="mobile-topbar">
         <Link href="/admin" className="sidebar-brand-logo" style={{ border: 'none', boxShadow: 'none', padding: '0.25rem 0.5rem' }}>
-          <Image src="/logo.png" alt="Rapid Systemz" width={110} height={26} style={{ objectFit: 'contain' }} priority />
+          <Image src="/logo.png" alt="The Intellect" width={110} height={26} style={{ objectFit: 'contain' }} priority />
         </Link>
         <button
           onClick={() => setIsOpen(!isOpen)}
@@ -68,7 +68,7 @@ export default function AdminSidebar() {
         {/* Brand */}
         <div className="sidebar-brand">
           <Link href="/admin" className="sidebar-brand-logo">
-            <Image src="/logo.png" alt="Rapid Systemz" width={140} height={32} style={{ objectFit: 'contain' }} priority />
+            <Image src="/logo.png" alt="The Intellect" width={140} height={32} style={{ objectFit: 'contain' }} priority />
           </Link>
           <button
             className="btn btn-ghost mobile-close-btn"

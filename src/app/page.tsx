@@ -31,7 +31,7 @@ export default function Home() {
         <div>
           <Image
             src="/logo.png"
-            alt="Rapid Systemz"
+            alt="The Intellect"
             width={160}
             height={38}
             style={{ objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.9 }}
@@ -88,7 +88,7 @@ export default function Home() {
 
         {/* Footer */}
         <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.75rem" }}>
-          © 2025 Rapid Systemz. All rights reserved.
+          © 2025 The Intellect. All rights reserved.
         </div>
       </div>
 

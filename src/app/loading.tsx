@@ -20,7 +20,7 @@ export default function Loading() {
           padding: "0.75rem 1.25rem",
           display: "inline-flex",
         }}>
-          <Image src="/logo.png" alt="Rapid Systemz" width={120} height={28} style={{ objectFit: "contain" }} priority />
+          <Image src="/logo.png" alt="The Intellect" width={120} height={28} style={{ objectFit: "contain" }} priority />
         </div>
 
         <div className="loading-spinner" />

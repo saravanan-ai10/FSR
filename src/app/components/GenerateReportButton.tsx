@@ -184,7 +184,7 @@ export default function GenerateReportButton({ job, logs, disabled = false }: { 
                     {/* Header */}
                     <div style={{ borderBottom: '2px solid black', padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                       <div style={{ position: 'absolute', left: '20px' }}>
-                        <img src="/logo.png" alt="Rapid Systemz" style={{ height: '40px' }} />
+                        <img src="/logo.png" alt="The Intellect" style={{ height: '40px' }} />
                       </div>
                       <h2 style={{ margin: 0, fontSize: '24px', letterSpacing: '2px', textDecoration: 'underline' }}>SERVICE REPORT {logs.length > 1 ? `(Day ${logIndex + 1})` : ''}</h2>
                     </div>

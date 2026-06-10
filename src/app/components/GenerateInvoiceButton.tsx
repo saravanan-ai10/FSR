@@ -181,7 +181,7 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
                   {/* Header */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #0f172a", paddingBottom: "20px", marginBottom: "30px" }}>
                     <div>
-                      <Image src="/logo.png" alt="Rapid Systemz" width={180} height={40} style={{ objectFit: "contain", marginBottom: "10px" }} priority />
+                      <Image src="/logo.png" alt="The Intellect" width={180} height={40} style={{ objectFit: "contain", marginBottom: "10px" }} priority />
                       <div style={{ color: "#64748b", fontSize: "14px", lineHeight: "1.5" }}>
                         123 Datacenter Avenue<br/>
                         Tech District, Silicon Valley<br/>
@@ -268,7 +268,7 @@ export default function GenerateInvoiceButton({ job, logs }: { job: any, logs: a
                   {/* Footer */}
                   <div style={{ marginTop: "60px", paddingTop: "20px", borderTop: "1px solid #e2e8f0", textAlign: "center", color: "#64748b", fontSize: "12px" }}>
                     Thank you for your business. Payment is due within 14 days of invoice date.<br/>
-                    Please make checks payable to Rapid Systemz.
+                    Please make checks payable to The Intellect.
                   </div>
                   </div>
                 </div>

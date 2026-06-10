@@ -91,3 +91,9 @@ CREATE POLICY "Allow authenticated full access to contractors" ON public.contrac
 CREATE POLICY "Allow authenticated full access to jobs" ON public.jobs FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Allow authenticated full access to job_allocations" ON public.job_allocations FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Allow authenticated full access to job_logs" ON public.job_logs FOR ALL USING (auth.role() = 'authenticated');
+
+-- 4. Real-time Engineer Status Tracking (Added via Alter to avoid circular dependency during table creation)
+ALTER TABLE public.profiles 
+  ADD COLUMN IF NOT EXISTS engineer_status TEXT DEFAULT 'free',
+  ADD COLUMN IF NOT EXISTS active_job_id UUID REFERENCES public.jobs(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS status_updated_at TIMESTAMP WITH TIME ZONE;

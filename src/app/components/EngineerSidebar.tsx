@@ -24,7 +24,7 @@ export default function EngineerSidebar() {
       {/* Mobile Topbar header */}
       <div className="mobile-topbar">
         <div className="sidebar-brand-logo">
-          <Image src="/logo.png" alt="Rapid Systemz" width={120} height={28} style={{ objectFit: 'contain' }} priority />
+          <Image src="/logo.png" alt="The Intellect" width={120} height={28} style={{ objectFit: 'contain' }} priority />
         </div>
         <button 
           onClick={() => setIsOpen(!isOpen)} 
@@ -55,7 +55,7 @@ export default function EngineerSidebar() {
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
           <Link href="/engineer" className="sidebar-brand-logo">
-            <Image src="/logo.png" alt="Rapid Systemz" width={150} height={36} style={{ objectFit: 'contain' }} priority />
+            <Image src="/logo.png" alt="The Intellect" width={150} height={36} style={{ objectFit: 'contain' }} priority />
           </Link>
           <button 
             className="mobile-only-btn" 

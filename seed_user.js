@@ -17,8 +17,8 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 
 async function seed() {
   console.log("Seeding Owner user...");
-  const email = 'owner@datacenter.com';
-  const password = 'password123';
+  const email = '91007415@datacenter.com';
+  const password = 'Demo@123';
 
   // 1. Create or update the user via Admin API
   const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -56,7 +56,7 @@ async function upsertProfile(userId) {
     .from('profiles')
     .upsert({
       id: userId,
-      email: 'owner@datacenter.com',
+      email: '91007415@datacenter.com',
       full_name: 'System Owner',
       role: 'owner'
     });
